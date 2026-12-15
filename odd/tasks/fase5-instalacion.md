@@ -20,7 +20,7 @@ Branch: `feat/fase5-instalacion` (from `feat/fase4-responder`) · Delivery: ask-
 | T1 | S3 | inline | done | RED/GREEN: 96 py tests; real run: all ✓ except addon record (needs instalar.sh) |
 | T2 | S2 | inline | done | RED/GREEN: tests/sh/test_instalar.sh 23 checks (isolated HOME, fake game, recorded systemctl) |
 | T3 | S4 | inline | done | README.md (structural readback) |
-| T4 | S5 | inline | done (not run: needs a push) | .github/workflows/tests.yml; POSIX-only tests skipped on Windows; diagnose skips the permission check off POSIX |
+| T4 | S5 | inline | done (CI green on Linux and Windows, run for 248ec96) | .github/workflows/tests.yml; POSIX-only tests skipped on Windows; diagnose skips the permission check off POSIX |
 | T5 | acceptance | inline (user) | done (Linux) | L3 |
 
 Risk: item 5 (installer, CI, systemd service). CI cannot run until the repository is pushed (user decision). Independent verifier after checks.
@@ -30,3 +30,4 @@ Risk: item 5 (installer, CI, systemd service). CI cannot run until the repositor
 - L1 (2026-12-15, user, verbatim): "si, sigamos con la fase 5"
 - L2: Verifier (Risk item 5): rm -rf paths safe (rejects /, empty, AddOns, non-game folders; symlinked addon folder removes only the link); key never shown or overwritten. Fixed: Linux CI lacked xdotool/xclip (apt step added); XDG_CONFIG_HOME mismatch between installer and program; Steam roots reported one install twice (dedupe by real path); `--servicio` failing systemctl aborted after a partial install (now a Spanish warning, README note); unquoted Exec/ExecStart. Regression checks: tests/sh/test_instalar.sh 29/29; 96 py, 61 protocol, 70 receiver.
 - L3 (2026-12-15, acceptance, Linux X11): user ran `./instalar.sh` following the README; it finished within the same minute (17:54 start and end, per the user's screenshot). Installed `babelforever diagnostico`: all ✓ (addon 0.2.0 found in the game) except the optional game-window check (game closed). First launch from the GNOME app menu showed no window; `gtk-launch babelforever` from the same .desktop entry then opened it (cause unconfirmed, likely the menu not yet indexing the fresh entry). User (verbatim): "listo, salieron las dos" — whisper translated and `/en` reply sent with the installed program. Windows exe/installer and CI run remain pending (CI needs a push).
+- L4 (2026-12-15): Published to the public repo yusney/BabelForever (main only; history rewritten to the GitHub noreply email and without AI tooling folders, so earlier commit ids in these docs are stale). First CI run failed on Linux: the runner sets XDG_CONFIG_HOME and the installer test did not isolate it; fixed in 248ec96 (test unsets it). CI now green on ubuntu-latest and windows-latest.
