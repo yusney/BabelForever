@@ -109,6 +109,39 @@ class AddonCheckTest(unittest.TestCase):
         self.assertIn("instalar.sh", check.detail)
 
 
+class WindowsChecksTest(unittest.TestCase):
+    """Windows S3: no X11 tools, Windows hints instead of apt."""
+
+    def test_system_checks_on_windows(self):
+        checks = diagnose.system_checks("win32", env={}, which=lambda name: None)
+        text = "\n".join(f"{c.name}: {c.detail}" for c in checks)
+        self.assertTrue(all(c.ok for c in checks), text)
+        self.assertIn("Windows", text)
+        self.assertNotIn("xdotool", text)
+        self.assertNotIn("apt", text)
+
+    def test_system_checks_on_linux_keep_x11_tools(self):
+        checks = diagnose.system_checks("linux", env={"XDG_SESSION_TYPE": "x11"},
+                                        which=lambda name: "/usr/bin/" + name)
+        self.assertEqual([c.name for c in checks], ["Sesión gráfica", "Teclas y portapapeles"])
+
+    def test_missing_module_hint_on_windows_uses_pip(self):
+        check = diagnose.check_module("no_such_module_bf", "Pillow", "python3-pil", system="win32")
+        self.assertFalse(check.ok)
+        self.assertIn("pip install pillow", check.detail)
+        self.assertNotIn("apt", check.detail)
+
+    def test_missing_module_hint_on_linux_keeps_apt(self):
+        check = diagnose.check_module("no_such_module_bf", "Pillow", "python3-pil", system="linux")
+        self.assertIn("sudo apt install python3-pil", check.detail)
+
+    def test_unknown_game_folder_on_windows_points_to_powershell_installer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            check = diagnose.check_addon(pathlib.Path(tmp) / "juego", system="win32")
+        self.assertIn("instalar.ps1", check.detail)
+        self.assertNotIn("instalar.sh", check.detail)
+
+
 class ReportTest(unittest.TestCase):
     def test_exit_code_follows_required_checks(self):
         ok = diagnose.Check("A", True, "bien")
