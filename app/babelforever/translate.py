@@ -252,11 +252,17 @@ class Translator:
         raise TranslationFailed("; ".join(errors) or "no hay motores configurados")
 
 
+def build_engine(name: str, cfg) -> Engine:
+    if name == "api":
+        return ApiEngine(cfg.api.base_url, cfg.api.model, cfg.api.key, cfg.timeout)
+    if name == "google":
+        return GoogleEngine(cfg.timeout)
+    if name == "mymemory":
+        return MyMemoryEngine(cfg.their_lang, cfg.timeout)
+    raise ValueError(name)
+
+
 def build_translator(cfg) -> Translator:
-    available = {
-        "api": lambda: ApiEngine(cfg.api.base_url, cfg.api.model, cfg.api.key, cfg.timeout),
-        "google": lambda: GoogleEngine(cfg.timeout),
-        "mymemory": lambda: MyMemoryEngine(cfg.their_lang, cfg.timeout),
-    }
-    engines = [(name, available[name]()) for name in cfg.engines if name != "api" or cfg.api.key]
+    """Engines in configured order; the API engine is left out when there is no key."""
+    engines = [(name, build_engine(name, cfg)) for name in cfg.engines if name != "api" or cfg.api.key]
     return Translator(engines, cfg.my_lang, RateLimiter(cfg.requests_per_minute))

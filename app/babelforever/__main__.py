@@ -1,59 +1,93 @@
-"""Command line entry point: python3 -m babelforever escuchar"""
+"""Command line entry point: python3 -m babelforever [ventana|escuchar|crear-config|probar-motor]"""
 from __future__ import annotations
 
 import argparse
+import queue
+import sys
 import time
 
-from . import capture
+from . import config, pipeline, translate
 
-WINDOW_REFRESH_SECONDS = 2.0
-CAPTURE_INTERVAL_SECONDS = 0.04
+NO_KEY_NOTICE = ("Sin clave de API: se usan Google y MyMemory, que pueden fallar o traducir peor. "
+                 "Ejecuta 'python3 -m babelforever crear-config' y pon tu clave en el archivo.")
 
 
-def listen() -> int:
-    print("Escuchando el chat del juego. Pulsa Ctrl+C para salir.")
-    deduper = capture.Deduper()
-    grid = None
-    origin = None
-    next_window_check = 0.0
-    warned_missing = False
+def _translator(cfg):
+    tr = translate.build_translator(cfg)
+    names = [name for name, _ in tr.engines]
+    notice = NO_KEY_NOTICE if "api" in cfg.engines and not cfg.api.key else None
+    return tr, names, notice
+
+
+def cmd_window(cfg) -> int:
+    from . import window
+    tr, names, notice = _translator(cfg)
+    window.run(tr, names, notice)
+    return 0
+
+
+def cmd_listen(cfg) -> int:
+    tr, names, notice = _translator(cfg)
+    if notice:
+        print(notice)
+    print(f"Motores: {', '.join(names) or 'ninguno'}. Escuchando el chat del juego. Pulsa Ctrl+C para salir.")
+    events: queue.Queue = queue.Queue()
+    pipeline.Pipeline(tr, on_entry=lambda e: events.put(e), on_status=lambda s: events.put(s)).start()
     while True:
-        now = time.monotonic()
-        if now >= next_window_check:
-            try:
-                origin = capture.game_window_origin()
-                warned_missing = False
-            except capture.GameWindowNotFound:
-                origin = None
-                if not warned_missing:
-                    print("No encuentro la ventana del juego. Esperando a que se abra...")
-                    warned_missing = True
-            next_window_check = now + WINDOW_REFRESH_SECONDS
-        if origin is None:
-            time.sleep(WINDOW_REFRESH_SECONDS)
-            continue
-        img = capture.grab(origin)
-        if grid is None or not capture.calibration_ok(img, grid):
-            grid = capture.find_grid(img)
-        if grid is not None:
-            msg = capture.read_message(img, grid)
-            if msg is not None and deduper.is_new(msg.seq, now):
-                print(capture.format_line(msg), flush=True)
-        time.sleep(CAPTURE_INTERVAL_SECONDS)
+        item = events.get()
+        lines = [item] if isinstance(item, str) else pipeline.terminal_lines(item)
+        print("\n".join(lines), flush=True)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(prog="babelforever", description="Traductor de chat para WoW Forever.")
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("escuchar", help="Muestra en la terminal los susurros que pinta el addon.")
-    args = parser.parse_args()
-    if args.command == "escuchar":
+def cmd_create_config(_cfg) -> int:
+    path = config.default_path()
+    if config.write_template(path):
+        print(f"Creado {path} (solo tú puedes leerlo). Ábrelo y pega tu clave en key = \"...\".")
+    else:
+        print(f"Ya existe {path}; no lo he tocado.")
+    return 0
+
+
+def cmd_probe(cfg, text: str) -> int:
+    print(f"Probando con: {text!r}")
+    for name in cfg.engines:
+        engine = translate.build_engine(name, cfg)
+        start = time.monotonic()
         try:
-            return listen()
-        except KeyboardInterrupt:
-            print("\nHasta luego.")
-            return 0
-    return 1
+            result = engine.translate(text, cfg.my_lang)
+        except translate.EngineError as exc:
+            print(f"  {name}: error: {exc}")
+            continue
+        ms = round((time.monotonic() - start) * 1000)
+        print(f"  {name}: {result.text}  ({result.source}→{cfg.my_lang}, {ms} ms)")
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="babelforever", description="Traductor de chat para WoW Forever.")
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("ventana", help="Abre la ventana con los susurros traducidos (por defecto).")
+    sub.add_parser("escuchar", help="Muestra en la terminal los susurros traducidos.")
+    sub.add_parser("crear-config", help="Crea el archivo de configuración (para poner tu clave de API).")
+    probe = sub.add_parser("probar-motor", help="Traduce un texto de prueba con cada motor configurado.")
+    probe.add_argument("texto", nargs="?", default="Hey, are you coming to the dungeon? LFG")
+    args = parser.parse_args(argv)
+    try:
+        cfg = config.load()
+    except config.ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    try:
+        if args.command == "escuchar":
+            return cmd_listen(cfg)
+        if args.command == "crear-config":
+            return cmd_create_config(cfg)
+        if args.command == "probar-motor":
+            return cmd_probe(cfg, args.texto)
+        return cmd_window(cfg)
+    except KeyboardInterrupt:
+        print("\nHasta luego.")
+        return 0
 
 
 if __name__ == "__main__":

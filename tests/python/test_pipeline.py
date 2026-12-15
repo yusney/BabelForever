@@ -1,0 +1,49 @@
+"""Pipeline tests (S6): one captured message becomes one displayable entry."""
+import pathlib
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "app"))
+
+from babelforever import pipeline, protocol, translate  # noqa: E402
+
+MSG = protocol.Message(3, "WHISPER", "Kara", "Are you coming?")
+
+
+class StubTranslator:
+    def __init__(self, result=None, error=None):
+        self.result, self.error = result, error
+
+    def translate(self, text):
+        if self.error:
+            raise translate.TranslationFailed(self.error)
+        return self.result
+
+
+class ProcessTest(unittest.TestCase):
+    def test_translated_entry(self):
+        tr = translate.Translation("Are you coming?", "¿Vienes?", "en", "api")
+        entry = pipeline.process(MSG, StubTranslator(tr), captured_at=10.0, clock=lambda: 10.4)
+        self.assertEqual((entry.message, entry.translation, entry.error), (MSG, tr, None))
+        self.assertEqual(entry.latency_ms, 400)
+
+    def test_failed_entry_keeps_reason(self):
+        entry = pipeline.process(MSG, StubTranslator(error="api: HTTP 429"), captured_at=0.0, clock=lambda: 0.1)
+        self.assertIsNone(entry.translation)
+        self.assertEqual(entry.error, "api: HTTP 429")
+
+    def test_terminal_lines(self):
+        tr = translate.Translation("Are you coming?", "¿Vienes?", "en", "api")
+        entry = pipeline.Entry(MSG, tr, None, 400)
+        self.assertEqual(pipeline.terminal_lines(entry),
+                         ["[Susurro] Kara: ¿Vienes?", "    original: Are you coming?  (api, 400 ms)"])
+        untranslated = pipeline.Entry(MSG, None, "api: HTTP 429", 120)
+        self.assertEqual(pipeline.terminal_lines(untranslated),
+                         ["[Susurro] Kara: Are you coming?", "    sin traducir: api: HTTP 429"])
+        skipped = pipeline.Entry(protocol.Message(4, "WHISPER", "Kara", "123"), None, None, 1)
+        self.assertEqual(pipeline.terminal_lines(skipped), ["[Susurro] Kara: 123"])
+
+
+if __name__ == "__main__":
+    unittest.main()
