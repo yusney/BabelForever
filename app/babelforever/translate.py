@@ -208,7 +208,9 @@ class Translator:
                  their_lang: str = "en"):
         self.engines, self.my_lang, self.their_lang, self.limiter = engines, my_lang, their_lang, limiter
         self.cache_size = cache_size
-        self._cache: collections.OrderedDict[str, Translation] = collections.OrderedDict()
+        # (target, text with link placeholders) -> Translation whose text still has the placeholders,
+        # so a hit restores the links of the message being translated, not those of the cached one.
+        self._cache: collections.OrderedDict[tuple[str, str], Translation] = collections.OrderedDict()
 
     def translate_reply(self, text: str) -> Translation | None:
         """The player's own text, into the other players' language."""
@@ -220,12 +222,14 @@ class Translator:
         if not worth_translating(text):
             return None
         protected, links = protect(text)
-        prepared = expand_slang(protected)
+        # Slang shortcuts are English; the player's own Spanish replies go as typed.
+        prepared = expand_slang(protected) if target == self.my_lang else protected
         key = (target, prepared)
         hit = self._cache.get(key)
         if hit is not None:
             self._cache.move_to_end(key)
-            return Translation(text, hit.text, hit.source, hit.engine, hit.already_own, cached=True)
+            translated = text if hit.already_own else restore(hit.text, links)
+            return Translation(text, translated, hit.source, hit.engine, hit.already_own, cached=True)
         errors = []
         for name, engine in self.engines:
             self.limiter.acquire()
@@ -240,7 +244,7 @@ class Translator:
             already_own = result.source == target
             translated = text if already_own else restore(result.text, links)
             translation = Translation(text, translated, result.source, name, already_own)
-            self._cache[key] = translation
+            self._cache[key] = Translation(prepared, result.text, result.source, name, already_own)
             if len(self._cache) > self.cache_size:
                 self._cache.popitem(last=False)
             return translation

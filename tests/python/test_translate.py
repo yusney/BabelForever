@@ -239,3 +239,38 @@ class TranslateReplyTest(unittest.TestCase):
         result = tr.translate_reply("ok then")
         self.assertTrue(result.already_own)
         self.assertEqual(result.text, "ok then")
+
+
+class CacheLinksTest(unittest.TestCase):
+    def test_cache_hit_keeps_the_links_of_the_new_message(self):
+        class Echo:
+            def translate(self, text, target):
+                return translate.Result(text.replace("mira", "look at"), "es")
+
+        tr = translate.Translator([("api", Echo())], "es", translate.RateLimiter(100), their_lang="en")
+        tr.translate_reply("mira |cff0070dd|Hitem:111|h[Espada]|h|r")
+        second = tr.translate_reply("mira |cff0070dd|Hitem:222|h[Hacha]|h|r")
+        self.assertTrue(second.cached)
+        self.assertEqual(second.text, "look at |cff0070dd|Hitem:222|h[Hacha]|h|r")
+
+    def test_cache_hit_already_own_returns_the_new_text(self):
+        class Same:
+            def translate(self, text, target):
+                return translate.Result(text, "en")
+
+        tr = translate.Translator([("api", Same())], "es", translate.RateLimiter(100), their_lang="en")
+        tr.translate_reply("look |cff0070dd|Hitem:111|h[A]|h|r")
+        second = tr.translate_reply("look |cff0070dd|Hitem:222|h[B]|h|r")
+        self.assertEqual(second.text, "look |cff0070dd|Hitem:222|h[B]|h|r")
+
+    def test_slang_is_not_expanded_in_replies(self):
+        seen = []
+
+        class Spy:
+            def translate(self, text, target):
+                seen.append(text)
+                return translate.Result("x", "es")
+
+        tr = translate.Translator([("api", Spy())], "es", translate.RateLimiter(100), their_lang="en")
+        tr.translate_reply("ty tank")
+        self.assertEqual(seen, ["ty tank"])

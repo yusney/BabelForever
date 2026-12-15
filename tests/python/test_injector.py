@@ -70,6 +70,9 @@ class ReplyPayloadTest(unittest.TestCase):
                          "BF1|SEND|4|ok")
         self.assertEqual(injector.payload_for(reply_entry(5, text="123", translated=None)), "BF1|SEND|5|123")
 
+    def test_empty_translation_gives_done(self):
+        self.assertEqual(injector.payload_for(reply_entry(7, translated="  ")), "BF1|DONE|7")
+
     def test_failed_reply_gives_done(self):
         self.assertEqual(injector.payload_for(reply_entry(6, translated=None, error="api: HTTP 429")),
                          "BF1|DONE|6")

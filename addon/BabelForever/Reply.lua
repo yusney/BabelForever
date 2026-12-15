@@ -10,6 +10,7 @@ local CHANNELS = { g = "GUILD", p = "PARTY" }
 local USAGE = "Escribe /en <texto> para responder en inglés al último susurro, "
   .. "o /en g <texto> (hermandad) y /en p <texto> (grupo)."
 
+local CONFIRM_SECONDS = 60
 local awaiting = nil -- translated reply waiting for /si when confirmation is on
 
 local function Send(reply, text)
@@ -21,11 +22,17 @@ end
 -- The translation for a pending reply arrived.
 function Reply.Deliver(reply, text)
   if ns.Settings().confirm then
-    awaiting = { reply = reply, text = text }
+    if awaiting then Reply.Failed(awaiting.reply, "llegó otra respuesta antes de tu /si") end
+    awaiting = { reply = reply, text = text, expiry = GetTime() + CONFIRM_SECONDS }
     ns.Print("Traducción: " .. text .. " |cffffd100(escribe /si para enviarlo)|r")
   else
     Send(reply, text)
   end
+end
+
+-- Confirmation turned off: a reply still waiting for /si is dropped, never sent later.
+function Reply.ClearAwaiting()
+  awaiting = nil
 end
 
 function Reply.Failed(reply, reason)
@@ -40,6 +47,10 @@ SlashCmdList["BABELFOREVEREN"] = function(input)
     return
   end
   local chatType, target
+  if CHANNELS[text:lower()] then
+    ns.Print(USAGE)
+    return
+  end
   local first, rest = text:match("^(%S+)%s+(.+)$")
   if first and CHANNELS[first:lower()] then
     chatType, text = CHANNELS[first:lower()], rest
@@ -58,6 +69,10 @@ end
 
 SLASH_BABELFOREVERSI1 = "/si"
 SlashCmdList["BABELFOREVERSI"] = function()
+  if awaiting and GetTime() > awaiting.expiry then
+    Reply.Failed(awaiting.reply, "pasó más de un minuto sin /si")
+    awaiting = nil
+  end
   if not awaiting then
     ns.Print("No hay ninguna respuesta esperando confirmación.")
     return

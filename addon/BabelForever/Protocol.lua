@@ -108,6 +108,7 @@ function Protocol.SplitMessage(text, maxBytes)
     end
     local space = text:sub(1, maxBytes + 1):match("^.*() ")
     if space and space > 1 then cut = space - 1 end
+    if cut == 0 then cut = maxBytes end -- not valid UTF-8: cut anyway rather than loop
     parts[#parts + 1] = text:sub(1, cut)
     text = text:sub(cut + 1):gsub("^ +", "")
   end

@@ -67,6 +67,7 @@ SlashCmdList["BABELFOREVER"] = function(input)
   elseif command == "confirmar" then
     local settings = ns.Settings()
     settings.confirm = not settings.confirm
+    if not settings.confirm then ns.Reply.ClearAwaiting() end
     ns.Print(settings.confirm and "Confirmación activada: verás cada respuesta traducida y la envías con /si."
       or "Confirmación desactivada: las respuestas se envían en cuanto se traducen.")
   elseif command == "debug" then

@@ -17,9 +17,9 @@ Branch: `feat/fase4-responder` (from `feat/fase3-devolucion`) · Delivery: ask-o
 
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S1 | inline | pending | |
-| T2 | S2–S5 | inline | pending | |
-| T3 | S6 | inline | pending | |
+| T1 | S1 | inline | done | 136bb07 · RED/GREEN: 49 Lua protocol checks, 71 py tests |
+| T2 | S2–S5 | inline | done | fb30eaa · RED/GREEN: tests/lua/test_receiver.lua 42 checks |
+| T3 | S6 | inline | done | b055a85 · RED/GREEN: 78 py tests; live Groq: "vale, voy" → "okay, I'm going", "ok" sent as typed |
 | T4 | acceptance in game | inline (user in game) | pending | |
 
 Risk: item 1 (irreversible effect: messages are sent to other players; a wrong target or text cannot be undone). Independent verifier after checks.
@@ -28,3 +28,5 @@ Risk: item 1 (irreversible effect: messages are sent to other players; a wrong t
 
 - L1 (2026-12-15, user, verbatim): "si, sigamos con la fase 4"
 - L2: Unverified premise: `SendChatMessage` from `OnTextChanged` triggered by a Ctrl+V keypress (phase 0 proved it from `OnEnterPressed`). Checked in T4; plan B (PRD): leave the text in the chat box for the player to press Enter.
+- L3: T1–T3 done inline; independent verifier launched (Risk item 1).
+- L4: Verifier: no wrong-target, double-send or unrequested send. B1 (pre-existing, now on the outbound path): cache hit returned the first message's item links. Minors fixed: bare `/en g` whispered "g"; confirmation kept a stale reply after turning it off and never expired (now 60 s, a newer reply cancels the older one with a notice); empty translation now DONE; late SEND after 15 s rejected before the tick; SplitMessage could loop on invalid UTF-8; slang expansion no longer applied to Spanish replies. Regression tests: 82 py, 48 receiver, 49 protocol. Open: PARTY in a raid / GUILD without guild fail silently (game side); long replies split in several messages could hit the chat throttle.

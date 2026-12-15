@@ -222,5 +222,45 @@ do -- confirmation (S5): show, then /si sends
   check("confirm: /si twice sends once", #g.sent, 1)
 end
 
+do -- verifier phase 4: bare channel letter, stale confirmation, late SEND
+  local g = NewGame()
+  g.now = 1
+  g.whisper("hi", "Zed-Y")
+  g.advance(0.5)
+  g.paste("BF1||MSG||1||WHISPER||Zed-Y||hola")
+  local painted = #g.painted
+  g.slash("BABELFOREVEREN", "g")
+  check("en g alone: nothing painted", #g.painted, painted)
+  check("en g alone: explains", g.printed("/en g"), true)
+
+  g.slash("BABELFOREVER", "confirmar")
+  g.slash("BABELFOREVEREN", "g uno")
+  g.advance(0.5)
+  g.paste("BF1||SEND||2||one")
+  g.slash("BABELFOREVER", "confirmar")
+  g.slash("BABELFOREVERSI", "")
+  check("confirm off clears the waiting reply", #g.sent, 0)
+
+  g.slash("BABELFOREVER", "confirmar")
+  g.slash("BABELFOREVEREN", "g dos")
+  g.advance(0.5)
+  g.paste("BF1||SEND||3||two")
+  g.advance(61)
+  g.slash("BABELFOREVERSI", "")
+  check("confirmation expires after 60 s", #g.sent, 0)
+  g.slash("BABELFOREVER", "confirmar")
+
+  g.slash("BABELFOREVEREN", "g tres")
+  g.now = g.now + 15.05 -- past the TTL, before the next tick
+  g.paste("BF1||SEND||4||three")
+  check("late SEND not sent", #g.sent, 0)
+end
+
+do -- SplitMessage never loops on bytes it cannot split
+  local g = NewGame()
+  local parts = g.ns.Protocol.SplitMessage(string.rep("\128", 300), 255)
+  check("split invalid utf-8 terminates", #parts > 0, true)
+end
+
 print(string.format("%d/%d receiver checks passed", total - failures, total))
 if failures > 0 then os.exit(1) end

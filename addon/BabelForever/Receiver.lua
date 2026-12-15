@@ -82,6 +82,7 @@ end
 local function Handle(msg)
   local now = GetTime()
   local entry = pending[msg.id]
+  if entry and now > entry.expiry then entry = nil end -- expired, the next tick reports it
   local reply = entry and entry.reply
   if msg.kind == "MSG" and ((entry and not reply) or now < manualUntil) then
     pending[msg.id] = nil

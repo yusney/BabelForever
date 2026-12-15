@@ -18,8 +18,10 @@ def payload_for(entry) -> str:
     if isinstance(msg, protocol.Reply):
         if entry.error:
             return protocol.build_done_payload(msg.seq)
-        text = msg.text if tr is None or tr.already_own else tr.text
-        return protocol.build_send_payload(msg.seq, " ".join(text.split()))
+        text = " ".join((msg.text if tr is None or tr.already_own else tr.text).split())
+        if not text:
+            return protocol.build_done_payload(msg.seq)
+        return protocol.build_send_payload(msg.seq, text)
     if tr is None or tr.already_own:
         return protocol.build_done_payload(msg.seq)
     # One line only: an Enter inside the text would submit the receiver early.
