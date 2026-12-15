@@ -9,3 +9,4 @@ Pixels.lua
 Receiver.lua
 Reply.lua
 Bar.lua
+Phrases.lua

@@ -26,6 +26,11 @@ local function NewGame()
   _G.ChatFrame_OpenChat = function() g.chatOpened = g.chatOpened + 1; g.kb = "chat" end
   _G.Ambiguate = nil
   _G.UnitName = function() return "Yo" end
+  g.raid, g.group = false, false
+  _G.IsInRaid = function() return g.raid end
+  _G.IsInGroup = function() return g.group end
+  _G.UISpecialFrames = {}
+  _G.GameFontNormalSmall, _G.GameFontHighlightSmall = {}, {}
   _G.BabelForeverDB = nil
   g.sent, g.painted = {}, {}
   _G.SendChatMessage = function(text, chatType, _, target)
@@ -50,7 +55,7 @@ local function NewGame()
     return f
   end
   g.ns = {}
-  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar" }) do
+  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases" }) do
     assert(loadfile("addon/BabelForever/" .. name .. ".lua"))("BabelForever", g.ns)
   end
   local enqueue = g.ns.Pixels.Enqueue
@@ -71,6 +76,12 @@ local function NewGame()
     end
   end
   function g.whisper(text, sender) g.events.scripts.OnEvent(g.events, "CHAT_MSG_WHISPER", text, sender or "Bob") end
+  function g.exact(label)
+    for _, f in ipairs(g.frames) do
+      if f.scripts.OnClick and (f.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == label then return f end
+    end
+  end
+  function g.click(label) local b = g.exact(label); b.scripts.OnClick(b) end
   function g.chat(event, text, sender) g.events.scripts.OnEvent(g.events, event, text, sender) end
   function g.button(label)
     for _, f in ipairs(g.frames) do
@@ -303,6 +314,29 @@ do -- group and raid (S7), toggle bar (S8), Spanish skip (S9)
   whispers.scripts.OnClick(whispers)
   g.whisper("testing myself", "Yo")
   check("whisper to yourself still translated", #g.painted, 5)
+end
+
+do -- quick phrases (S10)
+  local g = NewGame()
+  check("phrases: button on the bar", g.exact("Frases") ~= nil, true)
+  g.click("Frases")
+  g.click("Listo")
+  check("phrases: outside a group nothing sent", #g.sent, 0)
+  check("phrases: explains", g.printed("grupo"), true)
+  g.group = true
+  g.click("Frases")
+  check("phrases: panel open", g.exact("Listo").shown or g.exact("Listo") ~= nil, true)
+  g.click("Espera, tengo que beber")
+  check("phrases: party text", g.sent[1] and g.sent[1].text, "wait, need to drink")
+  check("phrases: party channel", g.sent[1] and g.sent[1].chatType, "PARTY")
+  g.raid = true
+  g.click("Gracias")
+  check("phrases: exact match, raid", g.sent[2] and (g.sent[2].text .. "/" .. g.sent[2].chatType), "ty/RAID")
+  g.click("¿Os importa si lo pido?")
+  check("phrases: loot", g.sent[3] and g.sent[3].text, "mind if I need?")
+  local count = 0
+  for _, f in ipairs(g.frames) do if rawget(f, "phrase") then count = count + 1 end end
+  check("phrases: 19 phrases", count, 19)
 end
 
 print(string.format("%d/%d receiver checks passed", total - failures, total))
