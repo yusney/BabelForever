@@ -40,6 +40,11 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(cfg.api.model, "m1")
         self.assertEqual(cfg.api.key, SECRET)
 
+    def test_file_saved_with_bom_by_notepad_loads(self):
+        # Verifier F8: Windows Notepad may save "UTF-8" with a BOM.
+        path = self.write(f'\ufeff[api]\nkey = "{SECRET}"\n')
+        self.assertEqual(config.load(path, env={}).api.key, SECRET)
+
     def test_env_key_overrides_file(self):
         path = self.write('[api]\nkey = "from-file"\n')
         cfg = config.load(path, env={"BABELFOREVER_API_KEY": SECRET})

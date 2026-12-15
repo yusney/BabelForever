@@ -12,12 +12,17 @@ from babelforever.platform import windows  # noqa: E402
 
 
 class FakeApi:
-    def __init__(self, title="World of Warcraft", clipboard="user text", fail_clipboard=False):
+    def __init__(self, title="World of Warcraft", clipboard="user text", fail_clipboard=False,
+                 window_class="GxWindowClass", keys_delivered=True):
         self.title, self.clipboard, self.fail_clipboard = title, clipboard, fail_clipboard
+        self.window_class, self.keys_delivered = window_class, keys_delivered
         self.keys = []
 
     def foreground_title(self):
         return self.title
+
+    def foreground_class(self):
+        return self.window_class
 
     def get_clipboard_text(self):
         if self.fail_clipboard:
@@ -31,6 +36,7 @@ class FakeApi:
 
     def send_ctrl_v(self):
         self.keys.append("ctrl+v")
+        return self.keys_delivered
 
 
 class EntryPointTest(unittest.TestCase):
@@ -59,6 +65,20 @@ class WindowsPlatformTest(unittest.TestCase):
         self.assertFalse(windows.Windows(FakeApi(title="Notepad")).is_game_active())
         self.assertFalse(windows.Windows(FakeApi(title="World of Warcraft - Notes")).is_game_active())
         self.assertFalse(windows.Windows(FakeApi(title="")).is_game_active())
+
+    def test_explorer_window_named_like_the_game_is_not_the_game(self):
+        # Verifier F1: the File Explorer window of the "World of Warcraft" folder has the same title.
+        for explorer in ("CabinetWClass", "ExploreWClass"):
+            self.assertFalse(windows.Windows(FakeApi(window_class=explorer)).is_game_active())
+
+    def test_paste_reports_keys_blocked_by_windows(self):
+        # Verifier F6: SendInput sends nothing when the game runs as administrator and we do not.
+        api = FakeApi(keys_delivered=False)
+        self.assertFalse(windows.Windows(api).paste_if_game_active())
+
+    def test_dpi_awareness_without_the_newer_functions_does_not_crash(self):
+        # Verifier F7: old Windows builds lack these functions.
+        self.assertFalse(windows.enable_dpi_awareness(user32=object(), shcore=object()))
 
     def test_clipboard_round_trip(self):
         plat = windows.Windows(FakeApi())
@@ -111,6 +131,16 @@ class Win32ApiTest(unittest.TestCase):
     def test_dpi_awareness_is_enabled(self):
         self.assertTrue(windows.enable_dpi_awareness())
         self.assertTrue(windows.is_dpi_aware())
+
+    def test_real_clipboard_round_trip(self):
+        # Verifier F4: the clipboard is written without an owner window; check it really works.
+        api = windows.Win32Api()
+        previous = api.get_clipboard_text()
+        try:
+            api.set_clipboard_text("BF1|DONE|7 ñ✓")
+            self.assertEqual(api.get_clipboard_text(), "BF1|DONE|7 ñ✓")
+        finally:
+            api.set_clipboard_text(previous or "")
 
     def test_foreground_title_is_a_string(self):
         self.assertIsInstance(windows.Win32Api().foreground_title(), str)

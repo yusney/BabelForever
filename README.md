@@ -27,6 +27,7 @@ Funciona en **Linux con X11** y en **Windows 10 u 11** (la versión de Windows e
 **Si Windows avisa de que el programa no es seguro** («Windows protegió su PC» o el antivirus): ocurre porque el programa captura una zona de la pantalla y pulsa `Ctrl+V`, y no está firmado. Pulsa **Más información** → **Ejecutar de todas formas**. Si prefieres no usar el `.exe`, puedes ejecutarlo con Python 3.11 o más nuevo desde el código fuente:
 
 ```powershell
+cd C:\ruta\BabelForever        # la carpeta del código fuente descargado
 py -m pip install pillow
 $env:PYTHONPATH = "app"; py -m babelforever
 ```
@@ -107,7 +108,7 @@ Para **actualizar**, ejecuta `./instalar.sh` otra vez. Tu configuración y tu cl
 
 ## Si algo no funciona
 
-Empieza siempre por el diagnóstico: `babelforever diagnostico` en Linux, `babelforever-consola.exe diagnostico` en Windows. Además:
+Empieza siempre por el diagnóstico (en Windows, si la ventana muestra un error, los detalles están en `%APPDATA%\babelforever\babelforever.log`): `babelforever diagnostico` en Linux, `babelforever-consola.exe diagnostico` en Windows. Además:
 
 | Problema | Solución |
 | --- | --- |
@@ -115,6 +116,7 @@ Empieza siempre por el diagnóstico: `babelforever diagnostico` en Linux, `babel
 | La primera traducción tarda mucho | Mismo motivo: abre el programa **antes** de entrar al juego. |
 | `/en` no responde | Reinicia el juego (con `/reload` a veces no se cargan los archivos nuevos del addon). |
 | «Wayland no está admitido» | En la pantalla de inicio de sesión, elige la sesión **Xorg** o **X11**. |
+| Windows: el instalador dice «acceso denegado» | El juego está en *Archivos de programa*: abre PowerShell **como administrador** y ejecuta allí `instalar.ps1`. |
 | Windows: «la ejecución de scripts está deshabilitada» | Ejecuta el instalador así: `powershell -ExecutionPolicy Bypass -File instalar.ps1`. |
 | Windows: no llega ninguna traducción | Juega en modo **ventana** o **ventana completa**, no en pantalla completa exclusiva. |
 | Error de la API (HTTP 401) | La clave está mal copiada. Vuelve a pegarla en `config.toml`. |

@@ -102,6 +102,16 @@ class AddonCheckTest(unittest.TestCase):
         self.assertTrue(check.ok)
         self.assertIn("0.2.0", check.detail)
 
+    def test_game_record_with_bom_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = pathlib.Path(tmp) / "_forever_"
+            addon = game / "Interface" / "AddOns" / "BabelForever"
+            addon.mkdir(parents=True)
+            (addon / "BabelForever.toc").write_text("## Version: 0.2.0\n", encoding="utf-8")
+            record = pathlib.Path(tmp) / "juego"
+            record.write_text("\ufeff" + str(game) + "\r\n", encoding="utf-8")
+            self.assertTrue(diagnose.check_addon(record).ok)
+
     def test_unknown_game_folder_points_to_installer(self):
         with tempfile.TemporaryDirectory() as tmp:
             check = diagnose.check_addon(pathlib.Path(tmp) / "juego", system="linux")

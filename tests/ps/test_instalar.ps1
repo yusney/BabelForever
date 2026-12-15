@@ -76,6 +76,27 @@ try {
     Copy-Item (Join-Path $Release "instalar.ps1") $partial
     $r = Install @("-Juego", $Game) $partial
     Check "incomplete download explained" ($r.Code -eq 1 -and $r.Out -like "*Descomprime todo*")
+    # Verifier F10: a linked addon folder is replaced without touching what it points to.
+    $env:BABELFOREVER_BUSCAR_EN = Join-Path $Scratch "games"
+    Remove-Item -Recurse -Force (Join-Path $Scratch "games\otro")
+    $dev = Join-Path $Scratch "dev-addon"
+    New-Item -ItemType Directory -Path $dev | Out-Null
+    New-Item -ItemType File -Path (Join-Path $dev "sentinela.lua") | Out-Null
+    Remove-Item -Recurse -Force $Addon
+    New-Item -ItemType Junction -Path $Addon -Target $dev | Out-Null
+    $r = Install @("-Juego", $Game)
+    Check "linked addon: install exits 0" ($r.Code -eq 0)
+    Check "linked addon: target folder untouched" (Test-Path (Join-Path $dev "sentinela.lua"))
+    Check "linked addon: real addon installed" ((Test-Path (Join-Path $Addon "BabelForever.toc")) -and
+        -not ((Get-Item $Addon -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint))
+
+    # Verifier F2: an unexpected error gives a readable message and exit 1.
+    $broken = Join-Path $Scratch "roto\World of Warcraft\_forever_"
+    New-Item -ItemType Directory -Force -Path (Join-Path $broken "Interface") | Out-Null
+    New-Item -ItemType File -Path (Join-Path $broken "Interface\AddOns") | Out-Null  # a file where a folder must go
+    $r = Install @("-Juego", $broken)
+    Check "unexpected error explained" ($r.Code -eq 1 -and $r.Out -like "*Error:*administrador*")
+
     $r = Install @("-Ayuda")
     Check "help exits 0" ($r.Code -eq 0 -and $r.Out -like "*-Inicio*")
 } finally {

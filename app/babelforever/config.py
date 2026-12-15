@@ -67,7 +67,7 @@ def load(path: Path | None = None, env=os.environ) -> Config:
     data: dict = {}
     if path.exists():
         try:
-            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            data = tomllib.loads(path.read_text(encoding="utf-8-sig"))  # Notepad may add a BOM
         except (tomllib.TOMLDecodeError, UnicodeDecodeError, OSError):
             # Never include the file content: it may hold the key.
             raise ConfigError(f"No puedo leer {path}: revisa que el formato TOML sea correcto.") from None

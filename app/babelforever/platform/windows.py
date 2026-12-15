@@ -11,6 +11,8 @@ from ctypes import wintypes
 from dataclasses import dataclass
 
 GAME_TITLE = "World of Warcraft"
+# File Explorer showing the "World of Warcraft" folder has the same title (verifier F1).
+EXPLORER_CLASSES = ("CabinetWClass", "ExploreWClass")
 
 VK_CONTROL = 0x11
 VK_V = 0x56
@@ -54,6 +56,7 @@ class Win32Api:
         self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         u, k = self.user32, self.kernel32
         u.GetForegroundWindow.restype = wintypes.HWND
+        u.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
         u.GetWindowTextLengthW.argtypes = [wintypes.HWND]
         u.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
         u.OpenClipboard.argtypes = [wintypes.HWND]
@@ -77,6 +80,10 @@ class Win32Api:
         buffer = ctypes.create_unicode_buffer(length + 1)
         self.user32.GetWindowTextW(hwnd, buffer, length + 1)
         return buffer.value
+
+    def foreground_class(self) -> str:
+        hwnd = self.user32.GetForegroundWindow()
+        return window_class(self.user32, hwnd) if hwnd else ""
 
     def _open_clipboard(self) -> None:
         for _ in range(10):  # another program may hold it for a moment
@@ -119,16 +126,18 @@ class Win32Api:
         finally:
             self.user32.CloseClipboard()
 
-    def _send_input(self, events: list[KeyEvent]) -> None:
+    def _send_input(self, events: list[KeyEvent]) -> int:
         inputs = (INPUT * len(events))()
         for slot, event in zip(inputs, events):
             slot.type = INPUT_KEYBOARD
             slot.u.ki = KEYBDINPUT(event.vk, 0, KEYEVENTF_KEYUP if event.up else 0, 0, 0)
-        self.user32.SendInput(len(events), inputs, ctypes.sizeof(INPUT))
+        return self.user32.SendInput(len(events), inputs, ctypes.sizeof(INPUT))
 
-    def send_ctrl_v(self) -> None:
-        self._send_input([KeyEvent(VK_CONTROL, False), KeyEvent(VK_V, False),
-                          KeyEvent(VK_V, True), KeyEvent(VK_CONTROL, True)])
+    def send_ctrl_v(self) -> bool:
+        """False when Windows blocked the keys (e.g. the game runs as administrator and we do not)."""
+        events = [KeyEvent(VK_CONTROL, False), KeyEvent(VK_V, False),
+                  KeyEvent(VK_V, True), KeyEvent(VK_CONTROL, True)]
+        return self._send_input(events) == len(events)
 
 
 class Windows:
@@ -137,7 +146,8 @@ class Windows:
 
     def is_game_active(self) -> bool:
         try:
-            return self.api.foreground_title() == GAME_TITLE
+            return (self.api.foreground_title() == GAME_TITLE
+                    and self.api.foreground_class() not in EXPLORER_CLASSES)
         except OSError:
             return False
 
@@ -157,33 +167,64 @@ class Windows:
         """Sends Ctrl+V only (never Enter), re-checking the active window right before the key."""
         if not self.is_game_active():
             return False
-        self.api.send_ctrl_v()
-        return True
+        return bool(self.api.send_ctrl_v())
 
 
-def enable_dpi_awareness() -> bool:
+def enable_dpi_awareness(user32=None, shcore=None) -> bool:
     """Makes window coordinates real pixels, as in Pillow's screenshots, when Windows scales the display.
 
     Without it, ClientToScreen returns scaled coordinates at 125% or 150% and the capture misses the block.
     Returns True when the process is DPI aware (already or now).
     """
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32 = user32 if user32 is not None else ctypes.WinDLL("user32", use_last_error=True)
     set_context = getattr(user32, "SetProcessDpiAwarenessContext", None)
     if set_context is not None:
         set_context.argtypes = [ctypes.c_void_p]
         if set_context(ctypes.c_void_p(-4)):  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (Windows 10 1703+)
             return True
     try:
-        shcore = ctypes.WinDLL("shcore")
+        shcore = shcore if shcore is not None else ctypes.WinDLL("shcore")
         if shcore.SetProcessDpiAwareness(2) == 0:  # PROCESS_PER_MONITOR_DPI_AWARE (Windows 8.1+)
             return True
-    except OSError:
+    except (OSError, AttributeError):  # old Windows builds lack these functions (verifier F7)
         pass
     return is_dpi_aware(user32)
 
 
 def is_dpi_aware(user32=None) -> bool:
-    user32 = user32 or ctypes.WinDLL("user32", use_last_error=True)
-    user32.GetThreadDpiAwarenessContext.restype = ctypes.c_void_p
-    user32.GetAwarenessFromDpiAwarenessContext.argtypes = [ctypes.c_void_p]
-    return user32.GetAwarenessFromDpiAwarenessContext(user32.GetThreadDpiAwarenessContext()) != 0
+    user32 = user32 if user32 is not None else ctypes.WinDLL("user32", use_last_error=True)
+    try:
+        user32.GetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        user32.GetAwarenessFromDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        return user32.GetAwarenessFromDpiAwarenessContext(user32.GetThreadDpiAwarenessContext()) != 0
+    except AttributeError:
+        return False
+
+
+def window_class(user32, hwnd) -> str:
+    buffer = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, buffer, 256)
+    return buffer.value
+
+
+def find_game_window():
+    """Handle of the game window, skipping File Explorer windows with the same title (verifier F1, F3)."""
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.FindWindowExW.restype = wintypes.HWND
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    hwnd = None
+    while True:
+        hwnd = user32.FindWindowExW(None, hwnd, None, GAME_TITLE)
+        if not hwnd:
+            return None
+        if window_class(user32, hwnd) not in EXPLORER_CLASSES:
+            return hwnd
+
+
+def client_origin(hwnd) -> tuple[int, int]:
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    point = wintypes.POINT(0, 0)
+    user32.ClientToScreen(hwnd, ctypes.byref(point))
+    return point.x, point.y

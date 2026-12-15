@@ -123,7 +123,7 @@ def check_addon(record: Path, system: str = sys.platform) -> Check:
     if not record.exists():
         return Check(name, False, f"no sé dónde está el juego. Ejecuta {installer} "
                                   f"(o {installer} {'-Juego' if system == 'win32' else '--juego'} <carpeta>).")
-    game = Path(record.read_text(encoding="utf-8").strip())
+    game = Path(record.read_text(encoding="utf-8-sig").strip())
     toc = game / "Interface" / "AddOns" / "BabelForever" / "BabelForever.toc"
     if not toc.exists():
         return Check(name, False, f"no está en {toc.parent}. Ejecuta {installer} otra vez.")
