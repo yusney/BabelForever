@@ -6,9 +6,9 @@ local Reply = {}
 ns.Reply = Reply
 
 local MAX_CHAT_BYTES = 255
-local CHANNELS = { g = "GUILD", p = "PARTY" }
+local CHANNELS = { g = "GUILD", p = "PARTY", b = "RAID" }
 local USAGE = "Escribe /en <texto> para responder en inglés al último susurro, "
-  .. "o /en g <texto> (hermandad) y /en p <texto> (grupo)."
+  .. "o /en g <texto> (hermandad), /en p <texto> (grupo) y /en b <texto> (banda)."
 
 local CONFIRM_SECONDS = 60
 local awaiting = nil -- translated reply waiting for /si when confirmation is on

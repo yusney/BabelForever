@@ -181,6 +181,9 @@ do -- channels, missing whisper target, unknown ids, long text
   check("en g: guild REPLY", g.painted[#g.painted], "BF1|REPLY|1|GUILD|-|¿alguien para mazmorra?")
   g.slash("BABELFOREVEREN", "P vamos")
   check("en p: party REPLY", g.painted[#g.painted], "BF1|REPLY|2|PARTY|-|vamos")
+  g.slash("BABELFOREVEREN", "b pull en 5")
+  check("en b: raid REPLY", g.painted[#g.painted], "BF1|REPLY|3|RAID|-|pull en 5")
+  g.painted[#g.painted] = nil
   g.slash("BABELFOREVEREN", "")
   check("en empty: nothing painted", #g.painted, 2)
   g.advance(0.5)
