@@ -18,9 +18,9 @@ Branch: `feat/fase1-protocolo` · Delivery: ask-on-risk (forecast ~750 authored 
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | T1 | S1, S2, S3 (parsing), S7 | inline (shared contract, written first) | done | 3acc02f · RED: module missing in both runners · GREEN: 11 Python tests, 28 Lua checks |
-| T2 | S3 (display), S4, S5 | inline (see L4) | pending | |
-| T3 | S6 | inline (see L4) | in progress | |
-| T4 | S3, S4, S6 acceptance in game | inline (user runs in game) | pending | |
+| T2 | S3 (display), S4, S5 | inline (see L4) | done | be40c0c · Lua syntax check OK (nvim loadfile); runtime only testable in game |
+| T3 | S6 | inline (see L4) | done | bad0fa7 · RED: module missing · GREEN: 18 Python tests; grid search 1.2 ms, decode 1.0 ms |
+| T4 | S3, S4, S6 acceptance in game | inline (user runs in game) | done (Linux) | see L7 |
 
 ## Log
 
@@ -29,3 +29,6 @@ Branch: `feat/fase1-protocolo` · Delivery: ask-on-risk (forecast ~750 authored 
 - L3: Lua test runner: `nvim -l` (NVIM 0.12.6 → LuaJIT 2.1, `_VERSION` Lua 5.1, `bit` available); no new dependency.
 - L4: Route change T2/T3 → inline: each is ~150 lines adapted from Phase 0 probe code already verified in game and held in parent context; a writer would re-read all of it. Writer trigger is borderline, so inline per "when in doubt work inline".
 - L5: Dedupe trap: the addon restarts seq at 1 after /reload, so the program dedupes by seq only within a short time window (same frame captured several times, or A-B-A flicker seen in Phase 0), never forever.
+- L6: Addon installed to `_forever_/Interface/AddOns/BabelForever`; listener running; acceptance paste text preloaded in clipboard.
+- L7 (2026-12-15): Acceptance on Linux. `/babel` answers (addon loaded). Pasting `BF1|MSG|1|Susurro|Kara|Hola qué tal` into the receiver showed `[ES] [Susurro] Kara: Hola qué tal` (user screenshot). A whisper to self was printed by `escuchar` as `[Susurro] Don Duque: hola desde la fase 1`. Windows acceptance pending (PRD says both systems).
+- L8: Test-automation incident: typing `/w Don Duque hola desde la fase 1` with xdotool also produced a public SAY `Don Duque hola desde la fase 1`. Probable cause: the space in the display name breaks the chat box's whisper switch (unconfirmed; line order in the screenshot does not fully fit). Product path is unaffected (it sends with SendChatMessage). Rule: never type /w with xdotool in tests; use the receiver's SEND path instead.
