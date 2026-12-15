@@ -1,6 +1,34 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
-fase0/captura_fallida.png
-.atl/.skill-registry.cache.json
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+
+# Secrets and local configuration (the Groq key lives in config.toml)
 config.toml
+.env
+.env.*
+*.key
+*.pem
+
+# Local captures and logs
+fase0/captura_fallida.png
+*.log
+
+# AI assistant tooling (local only)
+.agents/
+.claude/
+.atl/
+skills-lock.json
+.codegraph/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
