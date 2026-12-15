@@ -18,10 +18,10 @@ Branch: `feat/fase2-traduccion` (from `feat/fase1-protocolo`) · Delivery: ask-o
 
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S2, S3 | inline | pending | |
-| T2 | S1, S4, S5 | inline | pending | |
-| T3 | S6, S7 | inline | pending | |
-| T4 | acceptance in game + live key | inline (user creates key) | pending | |
+| T1 | S2, S3 | inline | done | 2af232e · RED: module missing · GREEN: 7 config tests |
+| T2 | S1, S4, S5 | inline | done | ad5746d · RED: module missing · GREEN: 44 tests; found invalid-answer tests passing for the wrong reason (bad URL), fixed |
+| T3 | S6, S7 | inline | done | 9ac2bde · 47 Python tests + 28 Lua checks; probar-motor live: api skipped (no key), google HTTP 429, mymemory 1007 ms; window smoke run 4 s without errors; crear-config mode 600 |
+| T4 | acceptance in game + live key | inline (user creates key) | in progress | |
 
 Risk: item 2 (credential handling, S2) → independent verifier on the key handling after its checks.
 
@@ -30,3 +30,4 @@ Risk: item 2 (credential handling, S2) → independent verifier on the key handl
 - L1 (2026-12-15, user, verbatim): "solo trengo linux a hora si que sigamos"
 - L2 (2026-12-15): Live probe: Google gtx returns 302 to google.com/sorry and HTTP 429 from the user's IP (curl, browser UA, urllib, clients5 endpoint). MyMemory answers but translated "hello friend" as "hola amigo buenas noches". Ollama 0.32.15 installed with no models; RTX 4060 8 GB with 4.3 GB used by the game. User chose, verbatim: "API con clave gratis".
 - L3: Groq and Gemini both expose OpenAI-compatible chat completions, so one engine covers both; Groq default. Free-tier limits per third-party sources ~30 RPM and ~1000 requests/day per model; to verify on the user's account. Windows acceptance deferred: user only has Linux now.
+- L4: Independent verifier launched on key handling (Risk item 2). Real config created at ~/.config/babelforever/config.toml (mode 600, empty key); waiting for the user's Groq key.
