@@ -24,7 +24,7 @@ Branch: `feat/fase4-responder` (from `feat/fase3-devolucion`) · Delivery: ask-o
 | T1 | S1 | inline | done | 136bb07 · RED/GREEN: 49 Lua protocol checks, 71 py tests |
 | T2 | S2–S5 | inline | done | fb30eaa · RED/GREEN: tests/lua/test_receiver.lua 42 checks |
 | T3 | S6 | inline | done | b055a85 · RED/GREEN: 78 py tests; live Groq: "vale, voy" → "okay, I'm going", "ok" sent as typed |
-| T4 | acceptance in game | inline (user in game) | pending | |
+| T4 | acceptance in game | inline (user in game) | done (Linux) | L10 |
 | T6 | S10 | inline | done | RED/GREEN: 70 receiver checks (9 new) |
 | T5 | S7–S9 | inline | done | RED/GREEN: 61 protocol (12 Spanish vectors), 61 receiver checks |
 
@@ -41,3 +41,4 @@ Risk: item 1 (irreversible effect: messages are sent to other players; a wrong t
 - L7 (2026-12-15, user, verbatim): "quero poner otro boton dons selecione posible texto del juego si estoy en una masmora como redis, espera que bebo agua no se investiga primero, en lo foron de wow  o loe s se cometa en la web"
 - L8: Research: Quick Comms Forever / SayLess Forever (CurseForge) are quick-phrase addons for Forever, auto party/raid; SayLess only works out of combat; WhisperPeople notes Blizzard blocks addon chat during boss encounters / M+. Abbreviations from warcraft.wiki.gg Abbreviation_guide (oom, brb, omw, inc, cc, rez). Phrase list proposed.
 - L9 (2026-12-15, user, verbatim): "como lo ariamos" → plan explained; "vale ponlo para ver como queda".
+- L10 (2026-12-15): In-game acceptance on Linux X11 passed. `/en vale, voy` after a whisper → "Para [Don Duque]: okay, going" — SendChatMessage works from OnTextChanged after the Ctrl+V paste (L2 premise verified; plan B not needed). Being a whisper to oneself, it came back and was translated again ("[ES] [Susurro] Don Duque: vale, yendo"), expected only in self-tests. Earlier >10 s delay: the program had been closed (session restart), the addon paused the receiver 60 s after two empty waits, as designed. Phrases panel layout checked in game. Windows pending; quick phrase send in a real group pending.
