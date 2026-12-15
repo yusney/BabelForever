@@ -528,7 +528,10 @@
     "BF1|MSG|1|WHISPER||hi",
     "BF1|DONE|x",
     "BF1|DONE|",
-    "BF1|RDY|"
+    "BF1|RDY|",
+    "BF1|SEND|x|hi",
+    "BF1|SEND|3|",
+    "BF1|REPLY|1|WHISPER|Kara"
   ],
   "seq": [
     {
@@ -562,6 +565,68 @@
     {
       "input": "BF1|DONE|12",
       "id": 12
+    }
+  ],
+  "reply": [
+    {
+      "id": 3,
+      "chatType": "WHISPER",
+      "target": "Kara-Mograine",
+      "text": "vale, voy",
+      "payload": "BF1|REPLY|3|WHISPER|Kara-Mograine|vale, voy"
+    },
+    {
+      "id": 4,
+      "chatType": "GUILD",
+      "target": "-",
+      "text": "¿alguien para | mazmorra?",
+      "payload": "BF1|REPLY|4|GUILD|-|¿alguien para | mazmorra?"
+    }
+  ],
+  "send": [
+    {
+      "input": "BF1||SEND||3||OK, coming",
+      "id": 3,
+      "text": "OK, coming"
+    },
+    {
+      "input": "BF1|SEND|4|anyone for a | dungeon?",
+      "id": 4,
+      "text": "anyone for a | dungeon?"
+    }
+  ],
+  "split": [
+    {
+      "text": "short",
+      "max": 255,
+      "parts": [
+        "short"
+      ]
+    },
+    {
+      "text": "aaa bbb ccc",
+      "max": 7,
+      "parts": [
+        "aaa bbb",
+        "ccc"
+      ]
+    },
+    {
+      "text": "ñññ",
+      "max": 4,
+      "parts": [
+        "ññ",
+        "ñ"
+      ]
+    },
+    {
+      "text": "abcdefghij",
+      "max": 4,
+      "parts": [
+        "abcd",
+        "efgh",
+        "ij"
+      ]
     }
   ]
 }

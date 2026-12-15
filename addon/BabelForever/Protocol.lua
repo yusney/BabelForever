@@ -85,9 +85,34 @@ function Protocol.ParsePaste(raw)
   if id then
     return { kind = "MSG", id = tonumber(id), chatType = chatType, sender = sender, text = body }
   end
+  local sendId, sendText = text:match("^BF1|SEND|(%d+)|(.+)$")
+  if sendId then return { kind = "SEND", id = tonumber(sendId), text = sendText } end
   local doneId = text:match("^BF1|DONE|(%d+)$")
   if doneId then return { kind = "DONE", id = tonumber(doneId) } end
   return nil
+end
+
+-- Pixel payload for a reply typed with /en; target is nil for channels without one.
+function Protocol.BuildReplyPayload(id, chatType, target, text)
+  return "BF1|REPLY|" .. id .. "|" .. chatType .. "|" .. (target or "-") .. "|" .. text
+end
+
+-- Splits text into chunks of at most maxBytes, at the last space when possible,
+-- never inside a UTF-8 character.
+function Protocol.SplitMessage(text, maxBytes)
+  local parts = {}
+  while #text > maxBytes do
+    local cut = maxBytes
+    while cut > 0 and text:byte(cut + 1) and text:byte(cut + 1) >= 0x80 and text:byte(cut + 1) < 0xC0 do
+      cut = cut - 1
+    end
+    local space = text:sub(1, maxBytes + 1):match("^.*() ")
+    if space and space > 1 then cut = space - 1 end
+    parts[#parts + 1] = text:sub(1, cut)
+    text = text:sub(cut + 1):gsub("^ +", "")
+  end
+  if text ~= "" then parts[#parts + 1] = text end
+  return parts
 end
 
 -- Pixel payload: the receiver has focus and waits; n = pastes received in this focus session.

@@ -85,6 +85,17 @@ class MessageTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertIsNone(protocol.parse_frame(text))
 
+    def test_parse_frame_reply(self):
+        for case in VECTORS["reply"]:
+            target = None if case["target"] == "-" else case["target"]
+            self.assertEqual(protocol.parse_frame(case["payload"]),
+                             protocol.Reply(case["id"], case["chatType"], target, case["text"]))
+
+    def test_build_send_payload(self):
+        for case in VECTORS["send"]:
+            if "||" not in case["input"]:
+                self.assertEqual(protocol.build_send_payload(case["id"], case["text"]), case["input"])
+
     def test_build_done_payload(self):
         self.assertEqual(protocol.build_done_payload(12), "BF1|DONE|12")
 

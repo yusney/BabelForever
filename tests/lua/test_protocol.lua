@@ -62,6 +62,20 @@ for _, case in ipairs(V.paste) do
   check("paste kind " .. case.input, msg and msg.kind or vim.NIL, "MSG")
 end
 
+for _, case in ipairs(V.reply) do
+  check("reply " .. case.id, P.BuildReplyPayload(case.id, case.chatType, case.target ~= "-" and case.target or nil, case.text), case.payload)
+end
+
+for _, case in ipairs(V.send) do
+  local msg = P.ParsePaste(case.input)
+  check("send " .. case.input, msg and { kind = msg.kind, id = msg.id, text = msg.text } or vim.NIL,
+    { kind = "SEND", id = case.id, text = case.text })
+end
+
+for _, case in ipairs(V.split) do
+  check("split " .. case.text .. " " .. case.max, P.SplitMessage(case.text, case.max), case.parts)
+end
+
 for _, text in ipairs(V.malformed) do
   check("malformed " .. text, P.ParsePaste(text), nil)
 end

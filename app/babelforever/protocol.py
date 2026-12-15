@@ -3,6 +3,7 @@
 Frame: u16be(len(payload)) + payload + u16be(crc16(payload)), packed MSB first into 3-bit cells.
 Message payload: "BF1|MSG|<seq>|<chatType>|<sender>|<text>" (UTF-8, text may contain "|").
 Receiver ready: "BF1|RDY|<n>" (pixels). Nothing to show for a message: "BF1|DONE|<id>" (paste).
+Player reply: "BF1|REPLY|<id>|<chatType>|<target or ->|<text>" (pixels) → "BF1|SEND|<id>|<text>" (paste).
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ COLS = 64
 MAX_SEQ = 65535
 _MSG_RE = re.compile(r"^BF1\|MSG\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$", re.DOTALL)
 _RDY_RE = re.compile(r"^BF1\|RDY\|(\d+)$")
+_REPLY_RE = re.compile(r"^BF1\|REPLY\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$", re.DOTALL)
 
 LABELS = {
     "WHISPER": "Susurro",
@@ -40,6 +42,15 @@ class Message:
 class Ready:
     """The addon receiver has keyboard focus and waits for pastes; n = pastes received so far."""
     n: int
+
+
+@dataclass(frozen=True)
+class Reply:
+    """Text the player typed with /en, to translate into the other players' language."""
+    seq: int
+    chat_type: str
+    target: str | None   # whisper target; None for channels without one
+    text: str
 
 
 def crc16(data: bytes) -> int:
@@ -103,12 +114,21 @@ def parse_message(payload: str) -> Message | None:
     return Message(int(seq), chat_type, sender, text)
 
 
-def parse_frame(payload: str) -> Message | Ready | None:
+def parse_frame(payload: str) -> Message | Ready | Reply | None:
     """Parses any pixel payload the addon paints."""
     match = _RDY_RE.match(payload)
     if match:
         return Ready(int(match.group(1)))
+    match = _REPLY_RE.match(payload)
+    if match:
+        seq, chat_type, target, text = match.groups()
+        return Reply(int(seq), chat_type, None if target == "-" else target, text)
     return parse_message(payload)
+
+
+def build_send_payload(reply_id: int, text: str) -> str:
+    """Paste payload with the translated text the addon must send for reply id."""
+    return f"BF1|SEND|{reply_id}|{text}"
 
 
 def build_done_payload(message_id: int) -> str:
