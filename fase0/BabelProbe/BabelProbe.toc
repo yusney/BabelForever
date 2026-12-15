@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: BabelProbe (Fase 0)
+## Notes: Sonda de verificacion para BabelForever. No traduce nada.
+## Version: 0.0.1
+BabelProbe.lua

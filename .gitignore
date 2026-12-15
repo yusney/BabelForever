@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.venv/
+fase0/captura_fallida.png
+.atl/.skill-registry.cache.json
