@@ -64,3 +64,25 @@ class ReadinessTest(unittest.TestCase):
         self.assertTrue(pipeline.is_ready(True, ready_seen_at=10.0, now=10.05))
         self.assertFalse(pipeline.is_ready(False, ready_seen_at=10.0, now=10.05))  # newer capture had no RDY
         self.assertFalse(pipeline.is_ready(True, ready_seen_at=10.0, now=10.3))   # stale
+
+
+class ReplyProcessTest(unittest.TestCase):
+    def test_reply_is_translated_into_their_language(self):
+        calls = []
+
+        class Spy:
+            def translate(self, text, target=None):
+                calls.append((text, target))
+                return translate.Translation(text, "OK, coming", "es", "api")
+
+            def translate_reply(self, text):
+                return self.translate(text, target="en")
+
+        entry = pipeline.process(protocol.Reply(3, "WHISPER", "Kara", "vale, voy"), Spy(), 0.0, clock=lambda: 0.2)
+        self.assertEqual(calls, [("vale, voy", "en")])
+        self.assertEqual(entry.translation.text, "OK, coming")
+
+    def test_reply_terminal_line(self):
+        reply = protocol.Reply(3, "GUILD", None, "vamos")
+        entry = pipeline.Entry(reply, translate.Translation("vamos", "let's go", "es", "api"), None, 300)
+        self.assertEqual(pipeline.terminal_lines(entry)[0], "[Tú → Hermandad] let's go")

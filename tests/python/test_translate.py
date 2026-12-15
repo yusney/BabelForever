@@ -214,3 +214,28 @@ class RobustnessTest(unittest.TestCase):
         with self.assertRaises(translate.TranslationFailed) as ctx:
             make_translator(Broken()).translate("hello")
         self.assertNotIn(SECRET, str(ctx.exception))
+
+
+class TranslateReplyTest(unittest.TestCase):
+    def test_reply_targets_their_language_and_cache_keeps_directions_apart(self):
+        seen = []
+
+        class Echo:
+            def translate(self, text, target):
+                seen.append(target)
+                return translate.Result(f"<{target}>", "es" if target == "en" else "en")
+
+        tr = translate.Translator([("api", Echo())], "es", translate.RateLimiter(100), their_lang="en")
+        self.assertEqual(tr.translate_reply("vale voy").text, "<en>")
+        self.assertEqual(tr.translate("vale voy").text, "<es>")
+        self.assertEqual(seen, ["en", "es"])
+
+    def test_reply_already_in_their_language(self):
+        class Same:
+            def translate(self, text, target):
+                return translate.Result("ok", "en")
+
+        tr = translate.Translator([("api", Same())], "es", translate.RateLimiter(100), their_lang="en")
+        result = tr.translate_reply("ok then")
+        self.assertTrue(result.already_own)
+        self.assertEqual(result.text, "ok then")

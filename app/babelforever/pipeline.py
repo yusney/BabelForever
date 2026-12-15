@@ -17,15 +17,18 @@ INJECT_INTERVAL_SECONDS = 0.05
 
 @dataclass(frozen=True)
 class Entry:
-    message: protocol.Message
+    message: protocol.Message | protocol.Reply
     translation: translate.Translation | None
     error: str | None
     latency_ms: int
 
 
-def process(msg: protocol.Message, translator, captured_at: float, clock=time.monotonic) -> Entry:
+def process(msg: protocol.Message | protocol.Reply, translator, captured_at: float, clock=time.monotonic) -> Entry:
     try:
-        result, error = translator.translate(msg.text), None
+        if isinstance(msg, protocol.Reply):
+            result, error = translator.translate_reply(msg.text), None
+        else:
+            result, error = translator.translate(msg.text), None
     except translate.TranslationFailed as exc:
         result, error = None, str(exc)
     except Exception:  # noqa: BLE001 - keep the translate thread alive whatever happens
@@ -33,9 +36,16 @@ def process(msg: protocol.Message, translator, captured_at: float, clock=time.mo
     return Entry(msg, result, error, round((clock() - captured_at) * 1000))
 
 
+def heading(msg: protocol.Message | protocol.Reply) -> str:
+    """"[Susurro] Kara" for received messages, "[Tú → Kara]" for the player's replies."""
+    if isinstance(msg, protocol.Reply):
+        return f"[Tú → {msg.target or protocol.label(msg.chat_type)}]"
+    return f"[{protocol.label(msg.chat_type)}] {msg.sender}"
+
+
 def terminal_lines(entry: Entry) -> list[str]:
     msg, tr = entry.message, entry.translation
-    head = f"[{protocol.label(msg.chat_type)}] {msg.sender}: "
+    head = heading(msg) + (" " if isinstance(msg, protocol.Reply) else ": ")
     if tr is not None and not tr.already_own:
         origin = "caché" if tr.cached else tr.engine
         return [head + tr.text, f"    original: {msg.text}  ({origin}, {entry.latency_ms} ms)"]

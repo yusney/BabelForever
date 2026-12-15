@@ -41,7 +41,7 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
 
     def show_entry(entry: pipeline.Entry) -> None:
         msg, tr = entry.message, entry.translation
-        head = f"{time.strftime('%H:%M:%S')}  [{protocol.label(msg.chat_type)}] {msg.sender}\n"
+        head = f"{time.strftime('%H:%M:%S')}  {pipeline.heading(msg)}\n"
         if tr is not None and not tr.already_own:
             origin = "caché" if tr.cached else tr.engine
             append([(head, "head"), (tr.text + "\n", "main"), (f"{msg.text}\n\n", "orig")])

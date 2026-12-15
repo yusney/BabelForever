@@ -13,8 +13,13 @@ RESTORE_DELAY = 0.3    # let the game read the clipboard before restoring it
 
 
 def payload_for(entry) -> str:
-    """MSG with the translation, or DONE when there is nothing to show."""
+    """MSG with the translation, SEND for a reply, or DONE when there is nothing to show or send."""
     tr, msg = entry.translation, entry.message
+    if isinstance(msg, protocol.Reply):
+        if entry.error:
+            return protocol.build_done_payload(msg.seq)
+        text = msg.text if tr is None or tr.already_own else tr.text
+        return protocol.build_send_payload(msg.seq, " ".join(text.split()))
     if tr is None or tr.already_own:
         return protocol.build_done_payload(msg.seq)
     # One line only: an Enter inside the text would submit the receiver early.

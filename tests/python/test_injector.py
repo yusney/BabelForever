@@ -55,6 +55,26 @@ class PayloadTest(unittest.TestCase):
                          "BF1|MSG|9|WHISPER|Kara|hola qué tal")
 
 
+def reply_entry(seq, text="vale, voy", translated="OK, coming", already_own=False, error=None):
+    reply = protocol.Reply(seq, "WHISPER", "Kara-Mograine", text)
+    tr = None if translated is None else translate.Translation(text, translated, "es", "api", already_own)
+    return pipeline.Entry(reply, tr, error, 100)
+
+
+class ReplyPayloadTest(unittest.TestCase):
+    def test_translated_reply_is_sent(self):
+        self.assertEqual(injector.payload_for(reply_entry(3)), "BF1|SEND|3|OK, coming")
+
+    def test_reply_already_english_or_untranslatable_is_sent_as_typed(self):
+        self.assertEqual(injector.payload_for(reply_entry(4, text="ok", translated="ok", already_own=True)),
+                         "BF1|SEND|4|ok")
+        self.assertEqual(injector.payload_for(reply_entry(5, text="123", translated=None)), "BF1|SEND|5|123")
+
+    def test_failed_reply_gives_done(self):
+        self.assertEqual(injector.payload_for(reply_entry(6, translated=None, error="api: HTTP 429")),
+                         "BF1|DONE|6")
+
+
 class InjectTest(unittest.TestCase):
     def test_pastes_when_ready_and_active_and_restores_clipboard(self):
         inj, plat = make()

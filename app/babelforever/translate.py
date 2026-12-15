@@ -204,35 +204,43 @@ def expand_slang(text: str) -> str:
 
 
 class Translator:
-    def __init__(self, engines: list[tuple[str, Engine]], my_lang: str, limiter: RateLimiter, cache_size: int = 500):
-        self.engines, self.my_lang, self.limiter = engines, my_lang, limiter
+    def __init__(self, engines: list[tuple[str, Engine]], my_lang: str, limiter: RateLimiter, cache_size: int = 500,
+                 their_lang: str = "en"):
+        self.engines, self.my_lang, self.their_lang, self.limiter = engines, my_lang, their_lang, limiter
         self.cache_size = cache_size
         self._cache: collections.OrderedDict[str, Translation] = collections.OrderedDict()
 
-    def translate(self, text: str) -> Translation | None:
+    def translate_reply(self, text: str) -> Translation | None:
+        """The player's own text, into the other players' language."""
+        return self.translate(text, target=self.their_lang)
+
+    def translate(self, text: str, target: str | None = None) -> Translation | None:
+        """Into `target` (default: my language). already_own means the text was already in `target`."""
+        target = target or self.my_lang
         if not worth_translating(text):
             return None
         protected, links = protect(text)
         prepared = expand_slang(protected)
-        hit = self._cache.get(prepared)
+        key = (target, prepared)
+        hit = self._cache.get(key)
         if hit is not None:
-            self._cache.move_to_end(prepared)
+            self._cache.move_to_end(key)
             return Translation(text, hit.text, hit.source, hit.engine, hit.already_own, cached=True)
         errors = []
         for name, engine in self.engines:
             self.limiter.acquire()
             try:
-                result = engine.translate(prepared, self.my_lang)
+                result = engine.translate(prepared, target)
             except EngineError as exc:
                 errors.append(f"{name}: {exc}")
                 continue
             except Exception:  # noqa: BLE001 - an engine bug must not stop the others; no details (may hold URLs)
                 errors.append(f"{name}: error inesperado")
                 continue
-            already_own = result.source == self.my_lang
+            already_own = result.source == target
             translated = text if already_own else restore(result.text, links)
             translation = Translation(text, translated, result.source, name, already_own)
-            self._cache[prepared] = translation
+            self._cache[key] = translation
             if len(self._cache) > self.cache_size:
                 self._cache.popitem(last=False)
             return translation
@@ -246,4 +254,5 @@ def build_engine(cfg) -> ApiEngine:
 
 def build_translator(cfg) -> Translator:
     """A single engine: the OpenAI-compatible API (Groq). Without a key it reports "sin clave de API"."""
-    return Translator([("api", build_engine(cfg))], cfg.my_lang, RateLimiter(cfg.requests_per_minute))
+    return Translator([("api", build_engine(cfg))], cfg.my_lang, RateLimiter(cfg.requests_per_minute),
+                      their_lang=cfg.their_lang)
