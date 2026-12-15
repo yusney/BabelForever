@@ -25,6 +25,7 @@ local function NewGame()
   _G.ChatFrameUtil = nil
   _G.ChatFrame_OpenChat = function() g.chatOpened = g.chatOpened + 1; g.kb = "chat" end
   _G.Ambiguate = nil
+  _G.UnitName = function() return "Yo" end
   _G.BabelForeverDB = nil
   g.sent, g.painted = {}, {}
   _G.SendChatMessage = function(text, chatType, _, target)
@@ -49,7 +50,7 @@ local function NewGame()
     return f
   end
   g.ns = {}
-  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply" }) do
+  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar" }) do
     assert(loadfile("addon/BabelForever/" .. name .. ".lua"))("BabelForever", g.ns)
   end
   local enqueue = g.ns.Pixels.Enqueue
@@ -70,6 +71,12 @@ local function NewGame()
     end
   end
   function g.whisper(text, sender) g.events.scripts.OnEvent(g.events, "CHAT_MSG_WHISPER", text, sender or "Bob") end
+  function g.chat(event, text, sender) g.events.scripts.OnEvent(g.events, event, text, sender) end
+  function g.button(label)
+    for _, f in ipairs(g.frames) do
+      if f.scripts.OnClick and (f.text or ""):find(label, 1, true) then return f end
+    end
+  end
   function g.slash(name, input) _G.SlashCmdList[name](input) end
   function g.printed(fragment)
     for _, line in ipairs(g.lines) do
@@ -263,6 +270,39 @@ do -- SplitMessage never loops on bytes it cannot split
   local g = NewGame()
   local parts = g.ns.Protocol.SplitMessage(string.rep("\128", 300), 255)
   check("split invalid utf-8 terminates", #parts > 0, true)
+end
+
+do -- group and raid (S7), toggle bar (S8), Spanish skip (S9)
+  local g = NewGame()
+  g.now = 1
+  g.chat("CHAT_MSG_PARTY", "need a tank", "Kara-Mograine")
+  check("party: painted", g.painted[#g.painted], "BF1|MSG|1|PARTY|Kara|need a tank")
+  g.chat("CHAT_MSG_RAID_LEADER", "pull in 5", "Bob")
+  check("raid leader: painted", g.painted[#g.painted], "BF1|MSG|2|RAID_LEADER|Bob|pull in 5")
+  g.chat("CHAT_MSG_PARTY", "OK, coming", "Yo")
+  check("own message: not painted", #g.painted, 2)
+  g.chat("CHAT_MSG_PARTY", "vale, voy al grupo", "Kara")
+  check("spanish: not painted", #g.painted, 2)
+
+  local party = g.button("Grupo")
+  check("bar: party button exists", party ~= nil, true)
+  party.scripts.OnClick(party)
+  check("bar: party off saved", _G.BabelForeverDB.channels.PARTY, false)
+  g.chat("CHAT_MSG_PARTY", "need a healer", "Kara")
+  check("party off: not painted", #g.painted, 2)
+  g.chat("CHAT_MSG_RAID", "need a healer", "Kara")
+  check("raid still on: painted", #g.painted, 3)
+  local whispers = g.button("Susurros")
+  whispers.scripts.OnClick(whispers)
+  g.whisper("are you there?")
+  check("whispers off: not painted", #g.painted, 3)
+  party.scripts.OnClick(party)
+  g.chat("CHAT_MSG_PARTY", "need a healer", "Kara")
+  check("party back on: painted", #g.painted, 4)
+  check("bar: three buttons", g.button("Banda") ~= nil, true)
+  whispers.scripts.OnClick(whispers)
+  g.whisper("testing myself", "Yo")
+  check("whisper to yourself still translated", #g.painted, 5)
 end
 
 print(string.format("%d/%d receiver checks passed", total - failures, total))

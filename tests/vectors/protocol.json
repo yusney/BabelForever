@@ -628,5 +628,55 @@
         "ij"
       ]
     }
+  ],
+  "spanish": [
+    {
+      "text": "hola, ¿vienes a la mazmorra?",
+      "spanish": true
+    },
+    {
+      "text": "vale voy",
+      "spanish": true
+    },
+    {
+      "text": "necesito un tanque para la banda",
+      "spanish": true
+    },
+    {
+      "text": "que pasa con el grupo",
+      "spanish": true
+    },
+    {
+      "text": "año nuevo",
+      "spanish": true
+    },
+    {
+      "text": "Are you coming to the dungeon?",
+      "spanish": false
+    },
+    {
+      "text": "need 1 more heals for SM, ty",
+      "spanish": false
+    },
+    {
+      "text": "lfg",
+      "spanish": false
+    },
+    {
+      "text": "ok",
+      "spanish": false
+    },
+    {
+      "text": "123",
+      "spanish": false
+    },
+    {
+      "text": "anyone selling |cff0070dd|Hitem:1|h[Espada de la noche]|h|r?",
+      "spanish": false
+    },
+    {
+      "text": "I need la cosa",
+      "spanish": false
+    }
   ]
 }

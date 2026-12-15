@@ -92,6 +92,36 @@ function Protocol.ParsePaste(raw)
   return nil
 end
 
+local function WordSet(list)
+  local set = {}
+  for word in list:gmatch("%S+") do set[word] = true end
+  return set
+end
+
+-- Common words only one of the two languages uses (ambiguous ones like "no", "me", "a" are left out).
+local SPANISH_WORDS = WordSet([[que qué de del el la los las y por para con es está estoy esta estás vamos voy
+  hola gracias pero como cómo donde dónde tengo tiene tienes quien quién alguien nada todo bien mazmorra grupo
+  banda ahora aquí aqui ya muy eso esto hay sí una un mi tu yo necesito falta vale bueno también porque cuando
+  puedo puedes sois somos hacer espera ven vente ir mas más tanque sanador]])
+local ENGLISH_WORDS = WordSet([[the you your is are and to for i my we need anyone have has what where can
+  with this that it of in on lf lfg lfm ty thx plz pls more any who want wts wtb please thanks coming going
+  will just do don't im i'm]])
+
+-- True when the text is most likely Spanish, so it needs no translation (phase 4 S9).
+-- When unsure it returns false: a wasted translation is better than an untranslated message.
+function Protocol.LooksSpanish(text)
+  if type(text) ~= "string" then return false end
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h.-|h", "") -- links use the client language
+  local spanish, english = 0, 0
+  if text:find("ñ") or text:find("¿") or text:find("¡") then spanish = spanish + 2 end
+  for word in text:lower():gmatch("[%a\128-\255']+") do
+    if SPANISH_WORDS[word] then spanish = spanish + 1 end
+    if ENGLISH_WORDS[word] then english = english + 1 end
+    if word:find("[áéíóú]") then spanish = spanish + 1 end
+  end
+  return spanish > 0 and spanish > english
+end
+
 -- Pixel payload for a reply typed with /en; target is nil for channels without one.
 function Protocol.BuildReplyPayload(id, chatType, target, text)
   return "BF1|REPLY|" .. id .. "|" .. chatType .. "|" .. (target or "-") .. "|" .. text

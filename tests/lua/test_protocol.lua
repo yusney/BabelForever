@@ -76,6 +76,10 @@ for _, case in ipairs(V.split) do
   check("split " .. case.text .. " " .. case.max, P.SplitMessage(case.text, case.max), case.parts)
 end
 
+for _, case in ipairs(V.spanish) do
+  check("spanish " .. case.text, P.LooksSpanish(case.text), case.spanish)
+end
+
 for _, text in ipairs(V.malformed) do
   check("malformed " .. text, P.ParsePaste(text), nil)
 end
