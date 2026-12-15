@@ -23,8 +23,11 @@ class FakePlatform:
         self.history.append(text)
         self.clipboard = text
 
-    def paste_and_enter(self):
+    def paste_if_game_active(self):
+        if not self.is_game_active():
+            return False
         self.pasted.append(self.clipboard)
+        return True
 
 
 def entry(seq, text="Are you coming?", translated="¿Vienes?", already_own=False, error=None):
@@ -80,8 +83,36 @@ class InjectTest(unittest.TestCase):
     def test_expired_results_are_dropped(self):
         inj, plat = make()
         inj.add(entry(1), now=0.0)
-        self.assertFalse(inj.step(ready=True, now=16.0))
+        self.assertFalse(inj.step(ready=True, now=13.0))
         self.assertEqual(plat.pasted, [])
+
+    def test_age_counts_from_capture_not_translation(self):
+        inj, plat = make()
+        slow = pipeline.Entry(protocol.Message(1, "WHISPER", "Kara", "hi"),
+                              translate.Translation("hi", "hola", "en", "api"), None, 5000)
+        inj.add(slow, now=10.0)  # captured at 5.0
+        self.assertFalse(inj.step(ready=True, now=17.5))
+        self.assertEqual(plat.pasted, [])
+
+    def test_window_lost_right_before_key_keeps_result_and_restores_clipboard(self):
+        class Flaky(FakePlatform):
+            answers = [True, False]  # active at the first check, gone right before the key
+
+            def is_game_active(self):
+                return self.answers.pop(0) if self.answers else True
+
+        plat = Flaky()
+        inj, _ = make(plat)
+        inj.add(entry(1), now=0.0)
+        self.assertFalse(inj.step(ready=True, now=0.5))
+        self.assertEqual(plat.pasted, [])
+        self.assertEqual(plat.clipboard, "user text")
+        self.assertTrue(inj.step(ready=True, now=1.0))  # retried later
+        self.assertEqual(len(plat.pasted), 1)
+
+    def test_platform_has_no_enter_key(self):
+        from babelforever.platform import linux
+        self.assertFalse(hasattr(linux.LinuxX11, "paste_and_enter"))
 
     def test_no_clipboard_to_restore_leaves_payload_cleared(self):
         inj, plat = make(FakePlatform(clipboard=None))

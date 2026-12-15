@@ -83,6 +83,10 @@ function Pixels.SetIdlePayload(payload)
   if payload and not block:IsShown() then
     Layout()
     ShowNext()
+  elseif not payload and #queue == 0 and paintedPayload and paintedPayload:find("^BF1|RDY|") then
+    -- Stop announcing "ready" at once: the program must never paste after the receiver let go.
+    paintedPayload = nil
+    block:Hide()
   end
 end
 

@@ -97,11 +97,16 @@ local function Handle(msg)
   ns.Pixels.SetIdlePayload(ns.Protocol.BuildReadyPayload(received))
 end
 
--- The player typing (not our paste): the text stops looking like the start of "BF1|".
+-- The program only pastes (it never presses Enter), so a paste arrives whole in one change.
+-- Anything else typed here is the player: release the keyboard at once.
 box:SetScript("OnTextChanged", function(self, userInput)
   if not userInput or not focused then return end
   local text = self:GetText() or ""
-  if text ~= "" and PREFIX:sub(1, #text) ~= text and text:sub(1, #PREFIX) ~= PREFIX then
+  if text == "" then return end
+  local msg = text:sub(1, #PREFIX) == PREFIX and ns.Protocol.ParsePaste(text)
+  if msg then
+    Handle(msg)
+  else
     ns.Debug("Has tecleado: suelto el teclado.")
     Interrupt(false)
   end
@@ -112,7 +117,7 @@ box:SetScript("OnEscapePressed", function() Interrupt(false) end)
 box:SetScript("OnEnterPressed", function(self)
   local msg = ns.Protocol.ParsePaste(self:GetText())
   if msg then
-    Handle(msg)
+    Handle(msg) -- manual test path (/babel recv, Ctrl+V, Enter)
   else
     Interrupt(true) -- the player pressed Enter to chat
   end

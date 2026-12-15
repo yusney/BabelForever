@@ -57,3 +57,10 @@ class PipelineRobustnessTest(unittest.TestCase):
 
         entry = pipeline.process(MSG, Exploding(), captured_at=0.0, clock=lambda: 0.0)
         self.assertEqual(entry.error, "error inesperado al traducir")
+
+
+class ReadinessTest(unittest.TestCase):
+    def test_ready_only_if_latest_capture_was_ready_and_recent(self):
+        self.assertTrue(pipeline.is_ready(True, ready_seen_at=10.0, now=10.05))
+        self.assertFalse(pipeline.is_ready(False, ready_seen_at=10.0, now=10.05))  # newer capture had no RDY
+        self.assertFalse(pipeline.is_ready(True, ready_seen_at=10.0, now=10.3))   # stale

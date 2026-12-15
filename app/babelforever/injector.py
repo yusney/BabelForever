@@ -8,7 +8,7 @@ import time
 from . import protocol
 
 MIN_INTERVAL = 0.4     # seconds between pastes
-MAX_AGE = 15.0         # results older than this are dropped (the addon forgets them too)
+MAX_AGE = 12.0         # seconds since capture; the addon forgets ids after 15 s
 RESTORE_DELAY = 0.3    # let the game read the clipboard before restoring it
 
 
@@ -30,23 +30,39 @@ class Injector:
         self._last_paste = float("-inf")
 
     def add(self, entry, now: float) -> None:
+        """`now` is when the result is ready; its age counts from the capture of the message."""
+        captured_at = now - entry.latency_ms / 1000
         with self._lock:
-            self._queue.append((payload_for(entry), now))
+            self._queue.append((payload_for(entry), captured_at))
 
-    def step(self, ready: bool, now: float) -> bool:
-        """Pastes the next result if the receiver is ready and the game is active. Returns True if pasted."""
+    def _next(self, ready: bool, now: float) -> str | None:
         with self._lock:
             while self._queue and now - self._queue[0][1] > MAX_AGE:
                 self._queue.popleft()
             if not self._queue or not ready or now - self._last_paste < MIN_INTERVAL:
+                return None
+            return self._queue[0][0]
+
+    def step(self, ready: bool, now: float) -> bool:
+        """Pastes the next result if the receiver is ready and the game is active. Returns True if pasted.
+
+        Only Ctrl+V is sent, never Enter: the addon reads the paste as it lands, so a paste that misses
+        the receiver can never be submitted to a chat channel.
+        """
+        payload = self._next(ready, now)
+        if payload is None or not self.platform.is_game_active():  # subprocess calls stay outside the lock
+            return False
+        with self._lock:
+            if not self._queue or self._queue[0][0] != payload:
                 return False
-            if not self.platform.is_game_active():
-                return False
-            payload, _ = self._queue.popleft()
+            self._queue.popleft()
             self._last_paste = now
         previous = self.platform.clipboard_get()
         self.platform.clipboard_set(payload)
-        self.platform.paste_and_enter()
+        pasted = self.platform.paste_if_game_active()
         self.sleep(RESTORE_DELAY)
         self.platform.clipboard_set(previous if previous is not None else "")
-        return True
+        if not pasted:
+            with self._lock:
+                self._queue.appendleft((payload, now))
+        return pasted

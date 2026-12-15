@@ -40,6 +40,9 @@ class LinuxX11:
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
             proc.communicate(text.encode("utf-8"), timeout=2)
 
-    def paste_and_enter(self) -> None:
+    def paste_if_game_active(self) -> bool:
+        """Sends Ctrl+V only (never Enter), re-checking the active window right before the key."""
+        if not self.is_game_active():
+            return False
         self._run(["xdotool", "key", "--clearmodifiers", "ctrl+v"])
-        self._run(["xdotool", "key", "--clearmodifiers", "Return"])
+        return True

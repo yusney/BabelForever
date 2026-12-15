@@ -11,7 +11,7 @@ from . import capture, protocol, translate
 
 WINDOW_REFRESH_SECONDS = 2.0
 CAPTURE_INTERVAL_SECONDS = 0.04
-READY_FRESH_SECONDS = 0.2   # a RDY frame counts only if seen this recently
+READY_FRESH_SECONDS = 0.1   # and that capture is this recent
 INJECT_INTERVAL_SECONDS = 0.05
 
 
@@ -44,6 +44,11 @@ def terminal_lines(entry: Entry) -> list[str]:
     return [head + msg.text]
 
 
+def is_ready(last_frame_ready: bool, ready_seen_at: float, now: float) -> bool:
+    """The receiver counts as ready only if the latest capture showed RDY and it is recent."""
+    return last_frame_ready and now - ready_seen_at <= READY_FRESH_SECONDS
+
+
 class Pipeline:
     """Capture thread finds messages; worker thread translates them in order."""
 
@@ -52,6 +57,7 @@ class Pipeline:
         self.translator, self.on_entry, self.on_status, self.injector = translator, on_entry, on_status, injector
         self._pending: queue.Queue[tuple[protocol.Message, float]] = queue.Queue()
         self._ready_seen_at = float("-inf")
+        self._last_frame_ready = False
 
     def start(self) -> None:
         threading.Thread(target=self._capture_loop, name="capture", daemon=True).start()
@@ -72,7 +78,7 @@ class Pipeline:
         while True:
             now = time.monotonic()
             try:
-                self.injector.step(ready=now - self._ready_seen_at <= READY_FRESH_SECONDS, now=now)
+                self.injector.step(ready=is_ready(self._last_frame_ready, self._ready_seen_at, now), now=now)
             except Exception:  # noqa: BLE001 - a failed paste must not stop later ones
                 self.on_status("No pude pegar una traducción en el juego; lo intento con la siguiente.")
             time.sleep(INJECT_INTERVAL_SECONDS)
@@ -100,10 +106,11 @@ class Pipeline:
             img = capture.grab(origin)
             if grid is None or not capture.calibration_ok(img, grid):
                 grid = capture.find_grid(img)
-            if grid is not None:
-                frame = capture.read_frame(img, grid)
-                if isinstance(frame, protocol.Ready):
-                    self._ready_seen_at = now
-                elif frame is not None and deduper.is_new(frame.seq, now):
-                    self._pending.put((frame, now))
+            frame = capture.read_frame(img, grid) if grid is not None else None
+            # Readiness follows the latest capture only: a stale RDY must never allow a paste.
+            self._last_frame_ready = isinstance(frame, protocol.Ready)
+            if self._last_frame_ready:
+                self._ready_seen_at = now
+            elif frame is not None and deduper.is_new(frame.seq, now):
+                self._pending.put((frame, now))
             time.sleep(CAPTURE_INTERVAL_SECONDS)
