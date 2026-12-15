@@ -11,7 +11,7 @@ BG, FG, DIM, ERR = "#1e1e24", "#ececec", "#8a8a96", "#ff7b72"
 MAX_LINES = 2000
 
 
-def run(translator, engine_names: list[str], notice: str | None = None) -> None:
+def run(translator, engine_names: list[str], notice: str | None = None, injector=None) -> None:
     root = tk.Tk()
     root.title("BabelForever")
     root.geometry("560x420")
@@ -55,7 +55,7 @@ def run(translator, engine_names: list[str], notice: str | None = None) -> None:
 
     events: queue.Queue = queue.Queue()
     pipe = pipeline.Pipeline(translator, on_entry=lambda e: events.put(("entry", e)),
-                             on_status=lambda s: events.put(("status", s)))
+                             on_status=lambda s: events.put(("status", s)), injector=injector)
 
     def poll() -> None:
         while True:

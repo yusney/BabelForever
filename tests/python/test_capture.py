@@ -42,6 +42,10 @@ class ReadMessageTest(unittest.TestCase):
         msg = capture.read_message(img, capture.find_grid(img))
         self.assertEqual(msg, protocol.Message(42, "WHISPER", "Don Duque", "¿Vienes a la mazmorra? ñ"))
 
+    def test_reads_ready_frame(self):
+        img = paint("BF1|RDY|2", 4, 1, 1)
+        self.assertEqual(capture.read_frame(img, capture.find_grid(img)), protocol.Ready(2))
+
     def test_corrupted_cell_is_rejected(self):
         img = paint("BF1|MSG|42|WHISPER|Kara|hola", 4, 0, 0)
         grid = capture.find_grid(img)

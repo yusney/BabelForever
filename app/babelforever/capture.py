@@ -57,6 +57,11 @@ def find_grid(img: Image.Image) -> Grid | None:
 
 
 def read_message(img: Image.Image, grid: Grid) -> protocol.Message | None:
+    frame = read_frame(img, grid)
+    return frame if isinstance(frame, protocol.Message) else None
+
+
+def read_frame(img: Image.Image, grid: Grid) -> protocol.Message | protocol.Ready | None:
     px = img.load()
     half = grid.cell // 2
     rows = (img.height - grid.oy) // grid.cell - 1
@@ -65,7 +70,7 @@ def read_message(img: Image.Image, grid: Grid) -> protocol.Message | None:
     payload, reason = protocol.decode_cells(cells)
     if reason != "ok":
         return None
-    return protocol.parse_message(payload.decode("utf-8", errors="replace"))
+    return protocol.parse_frame(payload.decode("utf-8", errors="replace"))
 
 
 class Deduper:

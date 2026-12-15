@@ -19,20 +19,37 @@ def _translator(cfg):
     return tr, names, notice
 
 
+def _injector():
+    """Returns (injector or None, notice or None)."""
+    from . import injector, platform
+    try:
+        return injector.Injector(platform.get_platform()), None
+    except platform.PlatformUnavailable as exc:
+        return None, str(exc)
+
+
+def _join(*notices):
+    return "\n".join(n for n in notices if n) or None
+
+
 def cmd_window(cfg) -> int:
     from . import window
     tr, names, notice = _translator(cfg)
-    window.run(tr, names, notice)
+    inj, inj_notice = _injector()
+    window.run(tr, names, _join(notice, inj_notice), injector=inj)
     return 0
 
 
 def cmd_listen(cfg) -> int:
     tr, names, notice = _translator(cfg)
-    if notice:
-        print(notice)
+    inj, inj_notice = _injector()
+    for line in (notice, inj_notice):
+        if line:
+            print(line)
     print(f"Motores: {', '.join(names) or 'ninguno'}. Escuchando el chat del juego. Pulsa Ctrl+C para salir.")
     events: queue.Queue = queue.Queue()
-    pipeline.Pipeline(tr, on_entry=lambda e: events.put(e), on_status=lambda s: events.put(s)).start()
+    pipeline.Pipeline(tr, on_entry=lambda e: events.put(e), on_status=lambda s: events.put(s),
+                      injector=inj).start()
     while True:
         item = events.get()
         lines = [item] if isinstance(item, str) else pipeline.terminal_lines(item)

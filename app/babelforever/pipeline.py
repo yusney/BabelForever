@@ -11,6 +11,8 @@ from . import capture, protocol, translate
 
 WINDOW_REFRESH_SECONDS = 2.0
 CAPTURE_INTERVAL_SECONDS = 0.04
+READY_FRESH_SECONDS = 0.2   # a RDY frame counts only if seen this recently
+INJECT_INTERVAL_SECONDS = 0.05
 
 
 @dataclass(frozen=True)
@@ -45,18 +47,35 @@ def terminal_lines(entry: Entry) -> list[str]:
 class Pipeline:
     """Capture thread finds messages; worker thread translates them in order."""
 
-    def __init__(self, translator, on_entry: Callable[[Entry], None], on_status: Callable[[str], None]):
-        self.translator, self.on_entry, self.on_status = translator, on_entry, on_status
+    def __init__(self, translator, on_entry: Callable[[Entry], None], on_status: Callable[[str], None],
+                 injector=None):
+        self.translator, self.on_entry, self.on_status, self.injector = translator, on_entry, on_status, injector
         self._pending: queue.Queue[tuple[protocol.Message, float]] = queue.Queue()
+        self._ready_seen_at = float("-inf")
 
     def start(self) -> None:
         threading.Thread(target=self._capture_loop, name="capture", daemon=True).start()
         threading.Thread(target=self._translate_loop, name="translate", daemon=True).start()
+        if self.injector is not None:
+            threading.Thread(target=self._inject_loop, name="inject", daemon=True).start()
 
     def _translate_loop(self) -> None:
         while True:
             msg, captured_at = self._pending.get()
-            self.on_entry(process(msg, self.translator, captured_at))
+            entry = process(msg, self.translator, captured_at)
+            if self.injector is not None:
+                self.injector.add(entry, time.monotonic())
+            self.on_entry(entry)
+
+    def _inject_loop(self) -> None:
+        # Separate thread: a paste takes ~0.4 s and must never block capture (frames last 150 ms).
+        while True:
+            now = time.monotonic()
+            try:
+                self.injector.step(ready=now - self._ready_seen_at <= READY_FRESH_SECONDS, now=now)
+            except Exception:  # noqa: BLE001 - a failed paste must not stop later ones
+                self.on_status("No pude pegar una traducción en el juego; lo intento con la siguiente.")
+            time.sleep(INJECT_INTERVAL_SECONDS)
 
     def _capture_loop(self) -> None:
         deduper = capture.Deduper()
@@ -82,7 +101,9 @@ class Pipeline:
             if grid is None or not capture.calibration_ok(img, grid):
                 grid = capture.find_grid(img)
             if grid is not None:
-                msg = capture.read_message(img, grid)
-                if msg is not None and deduper.is_new(msg.seq, now):
-                    self._pending.put((msg, now))
+                frame = capture.read_frame(img, grid)
+                if isinstance(frame, protocol.Ready):
+                    self._ready_seen_at = now
+                elif frame is not None and deduper.is_new(frame.seq, now):
+                    self._pending.put((frame, now))
             time.sleep(CAPTURE_INTERVAL_SECONDS)
