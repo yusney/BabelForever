@@ -2,6 +2,8 @@
 # instalar.sh tests (phase 5 S2) in a throw-away HOME and game folder.
 # Run from the repository root: bash tests/sh/test_instalar.sh
 set -u
+# Default-path checks expect ~/.config: drop any XDG_CONFIG_HOME from the caller (CI runners set one).
+unset XDG_CONFIG_HOME
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SCRATCH=$(mktemp -d)
