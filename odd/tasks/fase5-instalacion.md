@@ -1,0 +1,30 @@
+# Fase 5 · Instalación y documentación
+
+Objective: PRD.md Fase 5 — install from scratch following only a Spanish README, plus a diagnostics command and CI. Linux only for now (no Windows machine).
+Branch: `feat/fase5-instalacion` (from `feat/fase4-responder`) · Delivery: ask-on-risk (forecast ~600 authored lines) · Runners: `python3 -m unittest discover -s tests/python`, `nvim -l tests/lua/test_protocol.lua`, `nvim -l tests/lua/test_receiver.lua`, `sh tests/sh/test_instalar.sh`.
+
+## Specs
+
+- **S1 Phase (PRD, verbatim):** "`instalar.sh`, ejecutable e instalador de Windows, `--diagnostico`, README en español y CI en los dos sistemas. *Aceptación:* instalación desde cero en menos de 10 minutos en cada sistema siguiendo solo el README."
+- **S2 instalar.sh (PRD, verbatim):** "`instalar.sh` copia el addon a `Interface/AddOns`, instala el programa y opcionalmente crea el servicio de systemd." Details: checks Python 3.11+, Pillow, Tkinter, xdotool, xclip and X11, printing the `sudo apt install ...` line for what is missing (never runs sudo itself); finds the game folder (`_forever_`) automatically or takes `--juego <carpeta>`; copies the addon; installs the program under `~/.local/share/babelforever` with a `babelforever` command in `~/.local/bin` and a menu entry; creates the config file if missing (never touches an existing one); `--servicio` creates and enables a systemd user service. Running it again updates. All messages in Spanish.
+- **S3 Diagnostics.** `babelforever diagnostico` (also `--diagnostico`) checks and explains in Spanish: Python, Pillow, Tkinter, X11 session, xdotool/xclip, config file (exists, private, has a key — never shown), Groq reachable and the model available, game window open, addon installed in the game (version), screen capture. Exit code 0 when everything needed works.
+- **S4 README.md** in Spanish at the repository root: what it does, requirements, getting the Groq key, installing, first use (`/en`, the bar, Frases), troubleshooting with `diagnostico`, limits (Wayland, Windows pending).
+- **S5 CI:** GitHub Actions running the Python and Lua tests on Linux and Windows.
+- **Deferred (assumption):** Windows executable and installer — the Windows platform layer is not implemented and there is no Windows machine (L1 of phase 2). Windows CI runs the platform-independent tests only.
+- **Acceptance (PRD, verbatim):** instalación desde cero en menos de 10 minutos en cada sistema siguiendo solo el README. Linux now; Windows pending.
+
+## Tasks
+
+| ID | Specs | Route | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | S3 | inline | done | RED/GREEN: 96 py tests; real run: all ✓ except addon record (needs instalar.sh) |
+| T2 | S2 | inline | pending | |
+| T3 | S4 | inline | pending | |
+| T4 | S5 | inline | pending | |
+| T5 | acceptance | inline (user) | pending | |
+
+Risk: item 5 (installer, CI, systemd service). CI cannot run until the repository is pushed (user decision). Independent verifier after checks.
+
+## Log
+
+- L1 (2026-12-15, user, verbatim): "si, sigamos con la fase 5"

@@ -1,4 +1,4 @@
-"""Command line entry point: python3 -m babelforever [ventana|escuchar|crear-config|probar-motor]"""
+"""Command line entry point: babelforever [ventana|escuchar|crear-config|probar-motor|diagnostico]"""
 from __future__ import annotations
 
 import argparse
@@ -90,6 +90,11 @@ def cmd_probe(cfg, text: str, models: list[str], list_models: bool) -> int:
     return 1 if failed else 0
 
 
+def normalize_args(argv: list[str]) -> list[str]:
+    """`--diagnostico` (PRD name) is an alias of the `diagnostico` command."""
+    return ["diagnostico" if arg == "--diagnostico" else arg for arg in argv]
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="babelforever", description="Traductor de chat para WoW Forever.")
     sub = parser.add_subparsers(dest="command")
@@ -100,7 +105,11 @@ def main(argv=None) -> int:
     probe.add_argument("texto", nargs="?", default="Hey, are you coming to the dungeon? LFG")
     probe.add_argument("--modelo", action="append", default=[], help="Modelo a probar (se puede repetir).")
     probe.add_argument("--modelos", action="store_true", help="Lista los modelos disponibles con tu clave.")
-    args = parser.parse_args(argv)
+    sub.add_parser("diagnostico", help="Comprueba que todo lo necesario funciona (también: --diagnostico).")
+    args = parser.parse_args(normalize_args(sys.argv[1:] if argv is None else argv))
+    if args.command == "diagnostico":
+        from . import diagnose
+        return diagnose.run()
     try:
         cfg = config.load()
     except config.ConfigError as exc:
