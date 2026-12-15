@@ -90,6 +90,17 @@ def cmd_probe(cfg, text: str, models: list[str], list_models: bool) -> int:
     return 1 if failed else 0
 
 
+def _enable_dpi() -> None:
+    from .platform import windows
+    windows.enable_dpi_awareness()
+
+
+def prepare_system(system: str = sys.platform, enable_dpi=_enable_dpi) -> None:
+    """On Windows, use real pixels so the game window position matches the screenshots (Windows S2)."""
+    if system == "win32":
+        enable_dpi()
+
+
 def normalize_args(argv: list[str]) -> list[str]:
     """`--diagnostico` (PRD name) is an alias of the `diagnostico` command."""
     return ["diagnostico" if arg == "--diagnostico" else arg for arg in argv]
@@ -107,6 +118,7 @@ def main(argv=None) -> int:
     probe.add_argument("--modelos", action="store_true", help="Lista los modelos disponibles con tu clave.")
     sub.add_parser("diagnostico", help="Comprueba que todo lo necesario funciona (también: --diagnostico).")
     args = parser.parse_args(normalize_args(sys.argv[1:] if argv is None else argv))
+    prepare_system()
     if args.command == "diagnostico":
         from . import diagnose
         return diagnose.run()
