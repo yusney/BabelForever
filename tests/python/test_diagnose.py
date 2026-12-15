@@ -33,6 +33,7 @@ class ConfigCheckTest(unittest.TestCase):
         self.assertFalse(check.ok)
         self.assertIn("crear-config", check.detail)
 
+    @unittest.skipIf(os.name != "posix", "POSIX permissions")
     def test_readable_by_others_fails_with_chmod_hint(self):
         with tempfile.TemporaryDirectory() as tmp:
             check = diagnose.check_config(write_config(tmp, mode=0o644), env={})

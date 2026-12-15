@@ -69,7 +69,7 @@ def check_config(path: Path, env=os.environ) -> Check:
         cfg = config.load(path, env)
     except config.ConfigError as exc:
         return Check(name, False, str(exc))
-    if path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+    if os.name == "posix" and path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
         return Check(name, False, f"otros usuarios pueden leer tu clave. Arréglalo con: chmod 600 {path}")
     if not cfg.api.key:
         return Check(name, False, f"no hay clave de API. Pégala en key = \"...\" dentro de {path}")

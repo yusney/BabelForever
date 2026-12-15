@@ -60,6 +60,7 @@ class ConfigTest(unittest.TestCase):
         cfg = config.load(self.write(f'engines = ["api", "google", "mymemory"]\n[api]\nkey = "{SECRET}"\n'), env={})
         self.assertEqual(cfg.api.key, SECRET)
 
+    @unittest.skipIf(os.name != "posix", "POSIX permissions and symlinks")
     def test_template_created_with_private_permissions_and_not_overwritten(self):
         path = self.dir / "sub" / "config.toml"
         self.assertTrue(config.write_template(path))
@@ -93,6 +94,7 @@ class ConfigHardeningTest(unittest.TestCase):
                     config.load(path, env={})
                 self.assertNotIn(SECRET, str(ctx.exception))
 
+    @unittest.skipIf(os.name != "posix", "POSIX permissions and symlinks")
     def test_template_is_private_even_with_open_umask(self):
         old = os.umask(0)
         try:
@@ -103,6 +105,7 @@ class ConfigHardeningTest(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(os.stat(path.parent).st_mode), 0o700)
 
+    @unittest.skipIf(os.name != "posix", "POSIX permissions and symlinks")
     def test_dangling_symlink_is_not_followed(self):
         target = self.dir / "victim.txt"
         path = self.dir / "config.toml"

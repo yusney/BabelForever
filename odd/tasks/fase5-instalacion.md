@@ -20,7 +20,7 @@ Branch: `feat/fase5-instalacion` (from `feat/fase4-responder`) · Delivery: ask-
 | T1 | S3 | inline | done | RED/GREEN: 96 py tests; real run: all ✓ except addon record (needs instalar.sh) |
 | T2 | S2 | inline | done | RED/GREEN: tests/sh/test_instalar.sh 23 checks (isolated HOME, fake game, recorded systemctl) |
 | T3 | S4 | inline | done | README.md (structural readback) |
-| T4 | S5 | inline | pending | |
+| T4 | S5 | inline | done (not run: needs a push) | .github/workflows/tests.yml; POSIX-only tests skipped on Windows; diagnose skips the permission check off POSIX |
 | T5 | acceptance | inline (user) | pending | |
 
 Risk: item 5 (installer, CI, systemd service). CI cannot run until the repository is pushed (user decision). Independent verifier after checks.
