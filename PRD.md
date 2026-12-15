@@ -6,7 +6,7 @@ Dec 15, 2026 @Yusney · v2: canal de salida por píxeles (sustituye a `/chatlog`
 
 Construir desde cero BabelForever, un traductor de chat para **WoW Forever** que funcione en **Linux (Steam con Proton) y en Windows**. Muestra en el chat del juego, en español, lo que otros jugadores escriben en inglés, y permite responder en español **desde el propio juego** para que salga en inglés.
 
-El proyecto tiene dos piezas: un **addon** de WoW en Lua y un **programa complementario multiplataforma (Linux y Windows)** en Python. El addon lee el chat y lo pinta como un pequeño bloque de píxeles de colores en la pantalla; el programa lo captura, lo traduce y lo devuelve al juego pegándolo con el portapapeles. La traducción usa un modelo de IA por una API compatible con OpenAI con clave gratuita (Groq por defecto, Gemini opcional), con Google Translate gratuito y MyMemory como respaldo.
+El proyecto tiene dos piezas: un **addon** de WoW en Lua y un **programa complementario multiplataforma (Linux y Windows)** en Python. El addon lee el chat y lo pinta como un pequeño bloque de píxeles de colores en la pantalla; el programa lo captura, lo traduce y lo devuelve al juego pegándolo con el portapapeles. La traducción usa una sola API: Groq, un modelo de IA con clave gratuita, elegida por ser la más rápida.
 
 **Usuario:** un jugador hispanohablante que no sabe inglés. Todo el texto visible (mensajes, ajustes, errores, instrucciones) debe estar en español.
 
@@ -78,7 +78,7 @@ El mensaje sale del juego como píxeles y vuelve como texto pegado. Lo que el ju
 2. **Localizar la ventana del juego** por su título y proceso (`Wow.exe`), también bajo Proton. Solo capturar y enviar teclas si existe y está visible.
 3. **Captura:** leer solo la región del bloque, varias veces por segundo (punto de partida: 20 lecturas por segundo), localizarlo con la fila de calibración, decodificar y validar el CRC.
 4. **Filtros:** no traducir mensajes que ya estén en español, solo números o emojis. Conservar sin traducir los enlaces de objetos, nombres entre corchetes y códigos de color (`|c...|r`, `|H...|h`).
-5. **Traducción:** motor principal: una API compatible con OpenAI (`/chat/completions`) con clave gratuita del usuario; Groq por defecto y Gemini (`generativelanguage.googleapis.com/v1beta/openai/`) por configuración. Respaldo, en orden: Google Translate gratuito (`translate.googleapis.com/translate_a/single?client=gtx`) y MyMemory (`api.mymemory.translated.net`). La clave se lee de la variable `BABELFOREVER_API_KEY` o del archivo de configuración (permisos 600), nunca se guarda en el repositorio ni se muestra. Detección automática del idioma de origen, tiempo límite de 5 s, caché de frases repetidas y límite de peticiones por minuto. Diccionario pequeño de jerga de WoW (LFG, LFM, WTS, WTB, tank, heals, dps, ty, np, brb, afk) que se aplica antes de traducir.
+5. **Traducción:** un solo motor, Groq (`https://api.groq.com/openai/v1/chat/completions`, compatible con OpenAI), con la clave gratuita del usuario y el modelo más rápido disponible. Sin motores de respaldo: si Groq falla, el mensaje se muestra sin traducir con el motivo. La clave se lee de la variable `BABELFOREVER_API_KEY` o del archivo de configuración (permisos 600), nunca se guarda en el repositorio ni se muestra. Detección automática del idioma de origen, tiempo límite de 5 s, caché de frases repetidas y límite de peticiones por minuto. Diccionario pequeño de jerga de WoW (LFG, LFM, WTS, WTB, tank, heals, dps, ty, np, brb, afk) que se aplica antes de traducir.
 6. **Devolución:** cola de resultados. Para cada uno: guardar el portapapeles del usuario, poner la carga `BF1|...`, enviar `Ctrl+V` y `Enter` al juego y restaurar el portapapeles. Solo si la ventana activa es la del juego y el receptor tiene el foco (el addon lo indica en el bloque de píxeles); si no, esperar.
 7. **Panel de estado:** una ventana pequeña (Tkinter) con los últimos mensajes originales y traducidos, el motor activo y los errores, en español. También permite escribir una respuesta si el jugador prefiere no hacerlo desde el juego.
 8. **Comprobación inicial** (`babelforever --diagnostico`): encuentra la ventana del juego, lee la fila de calibración, prueba los dos motores, el portapapeles y el envío de teclas, e informa en español de cada fallo con su solución.
@@ -95,7 +95,7 @@ El mensaje sale del juego como píxeles y vuelve como texto pegado. Lo que el ju
 ## Requisitos no funcionales y riesgos
 
 - **Latencia:** menos de 3 s desde que llega el mensaje hasta que se ve traducido, y lo mismo desde `/en` hasta que sale la respuesta.
-- **Dependencias:** Python 3.11+ con la biblioteca estándar (`tomllib`, `urllib`), Pillow para la captura y Tkinter para la ventana. Dependencias por sistema solo dentro de la capa de plataforma. Requiere una cuenta gratuita con clave de API (Groq o Gemini); sin ella funciona con los respaldos.
+- **Dependencias:** Python 3.11+ con la biblioteca estándar (`tomllib`, `urllib`), Pillow para la captura y Tkinter para la ventana. Dependencias por sistema solo dentro de la capa de plataforma. Requiere una cuenta gratuita de Groq con clave de API; sin ella no se traduce.
 - **Privacidad:** el texto solo sale hacia los motores de traducción. No se guarda historial en disco salvo la caché, que se puede borrar. El portapapeles del usuario se restaura tras cada pegado.
 - **Instalación en Linux:** `instalar.sh` copia el addon a `Interface/AddOns`, instala el programa y opcionalmente crea el servicio de systemd.
 - **Instalación en Windows:** un ejecutable empaquetado con PyInstaller y un `instalar.ps1` o instalador que copia el addon y crea el acceso directo de inicio.
@@ -113,8 +113,7 @@ El mensaje sale del juego como píxeles y vuelve como texto pegado. Lo que el ju
 | Wayland bloquea la captura o las teclas | Sin traducción en Linux Wayland | El equipo del usuario usa X11; Wayland se documenta como no admitido hasta verificarlo |
 | Windows Defender o SmartScreen marcan el ejecutable porque captura la pantalla y simula teclas | El usuario no puede instalarlo | Publicar el código fuente, compilar en CI, explicar en el README cómo permitirlo; opción de ejecutar desde Python |
 | Blizzard puede considerar las teclas simuladas como automatización | Riesgo para la cuenta | Solo se pega texto en el receptor del addon, nunca acciones de juego. Avisarlo claramente en el README |
-| El endpoint gratuito de Google cambia o limita peticiones | Traducciones fallan | Ya ocurrió en la Fase 2 (429 y CAPTCHA desde la IP del usuario): Google pasa a respaldo detrás de la API con clave; MyMemory al final (traduce peor). Caché y límite de peticiones |
-| La API gratuita cambia sus límites o modelos | Traducciones fallan o se limitan | Modelo y URL configurables; respaldo automático a Google y MyMemory; límite de peticiones por minuto en el programa |
+| Groq cambia sus límites gratuitos o retira el modelo | Traducciones fallan o se limitan | Modelo configurable; caché de frases repetidas; límite de peticiones por minuto en el programa; el error se muestra en la ventana. Google gratuito y MyMemory se descartaron en la Fase 2 (Google bloqueaba la IP con 429; MyMemory traducía mal) |
 
 ## Plan por fases
 

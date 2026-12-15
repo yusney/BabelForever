@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ENV_KEY = "BABELFOREVER_API_KEY"
-KNOWN_ENGINES = ("api", "google", "mymemory")
 
 TEMPLATE = """\
 # BabelForever: configuración. Este archivo guarda tu clave: no lo compartas.
@@ -20,16 +19,12 @@ TEMPLATE = """\
 my_lang = "es"
 their_lang = "en"
 
-# Orden de los motores de traducción: api (con clave), google, mymemory.
-engines = ["api", "google", "mymemory"]
-
 # Segundos de espera por traducción y peticiones máximas por minuto.
 timeout = 5
 requests_per_minute = 30
 
 [api]
-# Groq (por defecto). Para Gemini usa:
-#   base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+# Groq: la API más rápida. Crea tu clave gratis en https://console.groq.com
 base_url = "https://api.groq.com/openai/v1"
 model = "llama-3.3-70b-versatile"
 # Pega tu clave entre las comillas (o usa la variable BABELFOREVER_API_KEY).
@@ -52,7 +47,6 @@ class ApiSettings:
 class Config:
     my_lang: str = "es"
     their_lang: str = "en"
-    engines: tuple[str, ...] = KNOWN_ENGINES
     timeout: float = 5.0
     requests_per_minute: int = 30
     api: ApiSettings = field(default_factory=ApiSettings)
@@ -86,11 +80,6 @@ def _build(data: dict, env) -> Config:
     api_data = data.get("api", {})
     if not isinstance(api_data, dict):
         raise TypeError("api")
-    engines = tuple(data.get("engines", KNOWN_ENGINES))
-    unknown = [e for e in engines if e not in KNOWN_ENGINES]
-    if unknown:
-        raise ConfigError(f"Motor desconocido en la configuración: {', '.join(unknown)}. "
-                          f"Válidos: {', '.join(KNOWN_ENGINES)}.")
     defaults = ApiSettings()
     api = ApiSettings(
         base_url=str(api_data.get("base_url", defaults.base_url)).rstrip("/"),
@@ -100,7 +89,6 @@ def _build(data: dict, env) -> Config:
     return Config(
         my_lang=str(data.get("my_lang", "es")),
         their_lang=str(data.get("their_lang", "en")),
-        engines=engines,
         timeout=float(data.get("timeout", 5.0)),
         requests_per_minute=int(data.get("requests_per_minute", 30)),
         api=api,

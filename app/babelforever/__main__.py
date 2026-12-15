@@ -8,14 +8,14 @@ import time
 
 from . import config, pipeline, translate
 
-NO_KEY_NOTICE = ("Sin clave de API: se usan Google y MyMemory, que pueden fallar o traducir peor. "
-                 "Ejecuta 'python3 -m babelforever crear-config' y pon tu clave en el archivo.")
+NO_KEY_NOTICE = ("Sin clave de API no se puede traducir. Ejecuta 'python3 -m babelforever crear-config' "
+                 "y pon tu clave de Groq en el archivo.")
 
 
 def _translator(cfg):
     tr = translate.build_translator(cfg)
-    names = [name for name, _ in tr.engines]
-    notice = NO_KEY_NOTICE if "api" in cfg.engines and not cfg.api.key else None
+    names = [f"Groq ({cfg.api.model})"]
+    notice = None if cfg.api.key else NO_KEY_NOTICE
     return tr, names, notice
 
 
@@ -48,19 +48,29 @@ def cmd_create_config(_cfg) -> int:
     return 0
 
 
-def cmd_probe(cfg, text: str) -> int:
+def cmd_probe(cfg, text: str, models: list[str], list_models: bool) -> int:
+    engine = translate.build_engine(cfg)
+    if list_models:
+        try:
+            print("Modelos disponibles:\n  " + "\n  ".join(engine.list_models()))
+        except translate.EngineError as exc:
+            print(f"error: {exc}")
+            return 1
+        return 0
     print(f"Probando con: {text!r}")
-    for name in cfg.engines:
-        engine = translate.build_engine(name, cfg)
+    failed = False
+    for model in models or [cfg.api.model]:
+        engine.model = model
         start = time.monotonic()
         try:
             result = engine.translate(text, cfg.my_lang)
         except translate.EngineError as exc:
-            print(f"  {name}: error: {exc}")
+            print(f"  {model}: error: {exc}")
+            failed = True
             continue
         ms = round((time.monotonic() - start) * 1000)
-        print(f"  {name}: {result.text}  ({result.source}→{cfg.my_lang}, {ms} ms)")
-    return 0
+        print(f"  {model}: {result.text}  ({result.source}→{cfg.my_lang}, {ms} ms)")
+    return 1 if failed else 0
 
 
 def main(argv=None) -> int:
@@ -69,8 +79,10 @@ def main(argv=None) -> int:
     sub.add_parser("ventana", help="Abre la ventana con los susurros traducidos (por defecto).")
     sub.add_parser("escuchar", help="Muestra en la terminal los susurros traducidos.")
     sub.add_parser("crear-config", help="Crea el archivo de configuración (para poner tu clave de API).")
-    probe = sub.add_parser("probar-motor", help="Traduce un texto de prueba con cada motor configurado.")
+    probe = sub.add_parser("probar-motor", help="Traduce un texto de prueba con Groq y mide cuánto tarda.")
     probe.add_argument("texto", nargs="?", default="Hey, are you coming to the dungeon? LFG")
+    probe.add_argument("--modelo", action="append", default=[], help="Modelo a probar (se puede repetir).")
+    probe.add_argument("--modelos", action="store_true", help="Lista los modelos disponibles con tu clave.")
     args = parser.parse_args(argv)
     try:
         cfg = config.load()
@@ -83,7 +95,7 @@ def main(argv=None) -> int:
         if args.command == "crear-config":
             return cmd_create_config(cfg)
         if args.command == "probar-motor":
-            return cmd_probe(cfg, args.texto)
+            return cmd_probe(cfg, args.texto, args.modelo, args.modelos)
         return cmd_window(cfg)
     except KeyboardInterrupt:
         print("\nHasta luego.")

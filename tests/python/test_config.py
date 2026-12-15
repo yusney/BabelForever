@@ -30,14 +30,12 @@ class ConfigTest(unittest.TestCase):
     def test_missing_file_gives_defaults(self):
         cfg = config.load(self.dir / "nope.toml", env={})
         self.assertEqual((cfg.my_lang, cfg.their_lang), ("es", "en"))
-        self.assertEqual(cfg.engines, ("api", "google", "mymemory"))
         self.assertEqual(cfg.api.key, "")
         self.assertEqual(cfg.requests_per_minute, 30)
 
     def test_file_values_are_loaded(self):
-        path = self.write(f'engines = ["api", "mymemory"]\ntimeout = 3\n[api]\nmodel = "m1"\nkey = "{SECRET}"\n')
+        path = self.write(f'timeout = 3\n[api]\nmodel = "m1"\nkey = "{SECRET}"\n')
         cfg = config.load(path, env={})
-        self.assertEqual(cfg.engines, ("api", "mymemory"))
         self.assertEqual(cfg.timeout, 3.0)
         self.assertEqual(cfg.api.model, "m1")
         self.assertEqual(cfg.api.key, SECRET)
@@ -58,9 +56,9 @@ class ConfigTest(unittest.TestCase):
             config.load(path, env={})
         self.assertNotIn(SECRET, str(ctx.exception))
 
-    def test_unknown_engine_is_rejected(self):
-        with self.assertRaises(config.ConfigError):
-            config.load(self.write('engines = ["api", "deepl"]\n'), env={})
+    def test_old_file_with_engines_line_still_loads(self):
+        cfg = config.load(self.write(f'engines = ["api", "google", "mymemory"]\n[api]\nkey = "{SECRET}"\n'), env={})
+        self.assertEqual(cfg.api.key, SECRET)
 
     def test_template_created_with_private_permissions_and_not_overwritten(self):
         path = self.dir / "sub" / "config.toml"

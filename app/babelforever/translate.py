@@ -1,8 +1,7 @@
-"""Translation engines and the translator pipeline (S1, S4, S5)."""
+"""Translation through a single OpenAI-compatible API (Groq) and the translator pipeline (S1, S4, S5)."""
 from __future__ import annotations
 
 import collections
-import html
 import http.client
 import json
 import re
@@ -102,6 +101,20 @@ class ApiEngine:
     def __repr__(self):
         return f"ApiEngine(base_url={self.base_url!r}, model={self.model!r})"
 
+    def list_models(self) -> list[str]:
+        if not self._key:
+            raise EngineError("sin clave de API")
+        try:
+            request = urllib.request.Request(f"{self.base_url}/models", headers={
+                "Authorization": f"Bearer {self._key}", "User-Agent": USER_AGENT})
+        except ValueError:
+            raise EngineError("la URL de la API no es válida (revisa base_url)") from None
+        data = _loads(self.fetch(request, self.timeout))
+        try:
+            return sorted(str(m["id"]) for m in data["data"])
+        except (KeyError, TypeError):
+            raise EngineError("respuesta no válida") from None
+
     def translate(self, text: str, target: str) -> Result:
         if not self._key:
             raise EngineError("sin clave de API")
@@ -141,41 +154,6 @@ class ApiEngine:
             raise EngineError("respuesta no válida")
         return Result(translation, source.lower())
 
-
-class GoogleEngine:
-    URL = "https://translate.googleapis.com/translate_a/single"
-
-    def __init__(self, timeout: float, fetch: Fetch = default_fetch):
-        self.timeout, self.fetch = timeout, fetch
-
-    def translate(self, text: str, target: str) -> Result:
-        query = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text})
-        request = urllib.request.Request(f"{self.URL}?{query}", headers={"User-Agent": USER_AGENT})
-        data = _loads(self.fetch(request, self.timeout))
-        try:
-            translated = "".join(segment[0] for segment in data[0] if segment and segment[0])
-            source = str(data[2])
-        except (IndexError, TypeError):
-            raise EngineError("respuesta no válida") from None
-        return Result(translated, source.lower())
-
-
-class MyMemoryEngine:
-    URL = "https://api.mymemory.translated.net/get"
-
-    def __init__(self, their_lang: str, timeout: float, fetch: Fetch = default_fetch):
-        self.their_lang, self.timeout, self.fetch = their_lang, timeout, fetch
-
-    def translate(self, text: str, target: str) -> Result:
-        query = urllib.parse.urlencode({"q": text, "langpair": f"{self.their_lang}|{target}"})
-        request = urllib.request.Request(f"{self.URL}?{query}", headers={"User-Agent": USER_AGENT})
-        data = _loads(self.fetch(request, self.timeout))
-        if not isinstance(data, dict) or data.get("quotaFinished") or data.get("responseStatus") != 200:
-            raise EngineError("cuota agotada o error del servicio")
-        translated = (data.get("responseData") or {}).get("translatedText")
-        if not isinstance(translated, str):
-            raise EngineError("respuesta no válida")
-        return Result(html.unescape(translated), self.their_lang)
 
 
 class RateLimiter:
@@ -257,17 +235,10 @@ class Translator:
         raise TranslationFailed("; ".join(errors) or "no hay motores configurados")
 
 
-def build_engine(name: str, cfg) -> Engine:
-    if name == "api":
-        return ApiEngine(cfg.api.base_url, cfg.api.model, cfg.api.key, cfg.timeout)
-    if name == "google":
-        return GoogleEngine(cfg.timeout)
-    if name == "mymemory":
-        return MyMemoryEngine(cfg.their_lang, cfg.timeout)
-    raise ValueError(name)
+def build_engine(cfg) -> ApiEngine:
+    return ApiEngine(cfg.api.base_url, cfg.api.model, cfg.api.key, cfg.timeout)
 
 
 def build_translator(cfg) -> Translator:
-    """Engines in configured order; the API engine is left out when there is no key."""
-    engines = [(name, build_engine(name, cfg)) for name in cfg.engines if name != "api" or cfg.api.key]
-    return Translator(engines, cfg.my_lang, RateLimiter(cfg.requests_per_minute))
+    """A single engine: the OpenAI-compatible API (Groq). Without a key it reports "sin clave de API"."""
+    return Translator([("api", build_engine(cfg))], cfg.my_lang, RateLimiter(cfg.requests_per_minute))

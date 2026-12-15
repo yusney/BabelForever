@@ -1,4 +1,4 @@
-"""Translation tests (S1, S4, S5): engines with simulated HTTP, fallback, filters, links, slang, cache, rate limit."""
+"""Translation tests (S1, S4, S5): Groq API engine with simulated HTTP, filters, links, slang, cache, rate limit."""
 import json
 import pathlib
 import sys
@@ -69,36 +69,16 @@ class ApiEngineTest(unittest.TestCase):
             translate.ApiEngine("https://api.example/v1", "m", "", 5, fetch).translate("hi", "es")
         self.assertEqual(fetch.requests, [])
 
+    def test_list_models(self):
+        fetch = FakeFetch({"data": [{"id": "b-model"}, {"id": "a-model"}]})
+        engine = translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, fetch)
+        self.assertEqual(engine.list_models(), ["a-model", "b-model"])
+        self.assertEqual(fetch.requests[0].full_url, "https://api.example/v1/models")
+
     def test_repr_hides_key(self):
         engine = translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, FakeFetch())
         self.assertNotIn(SECRET, repr(engine))
 
-
-class GoogleEngineTest(unittest.TestCase):
-    def test_parses_segments_and_detected_language(self):
-        body = [[["Hola amigo. ", "Hello friend. ", None], ["¿Buscas grupo?", "LFG?", None]], None, "en"]
-        result = translate.GoogleEngine(5, FakeFetch(body)).translate("Hello friend. LFG?", "es")
-        self.assertEqual(result, translate.Result("Hola amigo. ¿Buscas grupo?", "en"))
-
-    def test_html_captcha_page_is_an_error(self):
-        engine = translate.GoogleEngine(5, FakeFetch(b"<HTML><TITLE>302 Moved</TITLE></HTML>"))
-        with self.assertRaises(translate.EngineError):
-            engine.translate("hi", "es")
-
-
-class MyMemoryEngineTest(unittest.TestCase):
-    def test_parses_real_response_shape(self):
-        body = {"responseData": {"translatedText": "hola amigo &amp; compa", "match": 0.98},
-                "quotaFinished": False, "responseStatus": 200}
-        fetch = FakeFetch(body)
-        result = translate.MyMemoryEngine("en", 5, fetch).translate("hello friend", "es")
-        self.assertEqual(result, translate.Result("hola amigo & compa", "en"))
-        self.assertIn("langpair=en%7Ces", fetch.requests[0].full_url)
-
-    def test_quota_finished_is_an_error(self):
-        body = {"responseData": {"translatedText": "x"}, "quotaFinished": True, "responseStatus": 200}
-        with self.assertRaises(translate.EngineError):
-            translate.MyMemoryEngine("en", 5, FakeFetch(body)).translate("hi", "es")
 
 
 class StubEngine:
