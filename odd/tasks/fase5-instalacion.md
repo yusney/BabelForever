@@ -28,3 +28,4 @@ Risk: item 5 (installer, CI, systemd service). CI cannot run until the repositor
 ## Log
 
 - L1 (2026-12-15, user, verbatim): "si, sigamos con la fase 5"
+- L2: Verifier (Risk item 5): rm -rf paths safe (rejects /, empty, AddOns, non-game folders; symlinked addon folder removes only the link); key never shown or overwritten. Fixed: Linux CI lacked xdotool/xclip (apt step added); XDG_CONFIG_HOME mismatch between installer and program; Steam roots reported one install twice (dedupe by real path); `--servicio` failing systemctl aborted after a partial install (now a Spanish warning, README note); unquoted Exec/ExecStart. Regression checks: tests/sh/test_instalar.sh 29/29; 96 py, 61 protocol, 70 receiver.

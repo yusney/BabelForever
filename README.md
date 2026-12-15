@@ -71,7 +71,7 @@ Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar
 | Opción | Qué hace |
 | --- | --- |
 | `--juego <carpeta>` | Usa esa carpeta del juego en vez de buscarla. |
-| `--servicio` | Abre BabelForever solo cada vez que inicias sesión. |
+| `--servicio` | Abre BabelForever solo cada vez que inicias sesión. Ejecútalo desde el escritorio, no por SSH. |
 
 Para **actualizar**, ejecuta `./instalar.sh` otra vez. Tu configuración y tu clave no se tocan.
 

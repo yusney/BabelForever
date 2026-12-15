@@ -7,7 +7,8 @@ set -eu
 ROOT=$(cd "$(dirname "$0")" && pwd)
 DATA="$HOME/.local/share/babelforever"
 BIN="$HOME/.local/bin"
-CONFIG_DIR="$HOME/.config/babelforever"
+CONFIG_BASE=${XDG_CONFIG_HOME:-$HOME/.config}   # same base as the program and systemd use
+CONFIG_DIR="$CONFIG_BASE/babelforever"
 SYSTEMCTL=${SYSTEMCTL:-systemctl}
 GAME=""
 SERVICE=0
@@ -62,6 +63,10 @@ if [ -z "$GAME" ]; then
       found+=("$dir")
     done < <(find "$root" -maxdepth 7 -type d -name _forever_ -path '*World of Warcraft*' 2>/dev/null)
   done
+  # The same install can be reached through two roots (e.g. ~/.steam/steam is a symlink): keep real paths once.
+  if [ ${#found[@]} -gt 0 ]; then
+    mapfile -t found < <(for dir in "${found[@]}"; do (cd "$dir" && pwd -P); done | sort -u)
+  fi
   if [ ${#found[@]} -eq 0 ]; then
     fail "no encuentro la carpeta del juego. Dímela así: ./instalar.sh --juego \"/ruta/World of Warcraft/_forever_\""
   fi
@@ -100,7 +105,7 @@ cat >"$HOME/.local/share/applications/babelforever.desktop" <<EOF
 Type=Application
 Name=BabelForever
 Comment=Traductor de chat para WoW Forever
-Exec=$BIN/babelforever ventana
+Exec="$BIN/babelforever" ventana
 Terminal=false
 Categories=Game;Utility;
 EOF
@@ -116,23 +121,27 @@ esac
 
 # 6. Optional: start with the graphical session.
 if [ "$SERVICE" -eq 1 ]; then
-  mkdir -p "$HOME/.config/systemd/user"
-  cat >"$HOME/.config/systemd/user/babelforever.service" <<EOF
+  mkdir -p "$CONFIG_BASE/systemd/user"
+  cat >"$CONFIG_BASE/systemd/user/babelforever.service" <<EOF
 [Unit]
 Description=BabelForever, traductor de chat para WoW Forever
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=$BIN/babelforever ventana
+ExecStart="$BIN/babelforever" ventana
 Restart=on-failure
 
 [Install]
 WantedBy=graphical-session.target
 EOF
-  "$SYSTEMCTL" --user daemon-reload
-  "$SYSTEMCTL" --user enable --now babelforever.service
-  say "✓ Servicio creado: BabelForever se abrirá solo al iniciar sesión."
+  # Needs the desktop session (DISPLAY): without it, warn and keep everything else installed.
+  if "$SYSTEMCTL" --user daemon-reload && "$SYSTEMCTL" --user enable --now babelforever.service; then
+    say "✓ Servicio creado: BabelForever se abrirá solo al iniciar sesión."
+  else
+    say "Aviso: no pude activar el servicio (¿estás fuera del escritorio, por SSH?). El resto quedó instalado."
+    say "  Actívalo desde el escritorio con: systemctl --user enable --now babelforever.service"
+  fi
 fi
 
 say ""

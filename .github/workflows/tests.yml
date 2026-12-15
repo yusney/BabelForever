@@ -31,6 +31,9 @@ jobs:
         run: nvim -l tests/lua/test_protocol.lua
       - name: Lua tests (receiver)
         run: nvim -l tests/lua/test_receiver.lua
+      - name: Installer requirements
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xdotool xclip
       - name: Installer test
         if: runner.os == 'Linux'
         run: bash tests/sh/test_instalar.sh

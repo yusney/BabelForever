@@ -79,5 +79,18 @@ run_installer; code=$?
 test $code -ne 0; check "no game found fails" $?
 grep -q -- "--juego" "$SCRATCH/out.txt"; check "no game found explains --juego" $?
 
+# 6. Verifier phase 5: XDG_CONFIG_HOME, the same game seen through two roots, systemctl failing.
+rm -rf "$H"; mkdir -p "$H" "$SCRATCH/real/World of Warcraft/_forever_"
+ln -s "$SCRATCH/real" "$SCRATCH/link"
+HOME="$H" XDG_CONFIG_HOME="$SCRATCH/xdg" BABELFOREVER_BUSCAR_EN="$SCRATCH/real:$SCRATCH/link" \
+  SYSTEMCTL=false XDG_SESSION_TYPE=x11 bash "$ROOT/instalar.sh" --servicio >"$SCRATCH/out.txt" 2>&1; code=$?
+check "same game through a symlinked root: found once" $code
+test -f "$SCRATCH/xdg/babelforever/juego" && test -f "$SCRATCH/xdg/babelforever/config.toml"
+check "XDG_CONFIG_HOME: game record next to config" $?
+test -f "$SCRATCH/xdg/systemd/user/babelforever.service"; check "XDG_CONFIG_HOME: unit in the user systemd folder" $?
+grep -q "Aviso: no pude activar el servicio" "$SCRATCH/out.txt"; check "systemctl failure: warning, install kept" $?
+grep -q 'ExecStart="' "$SCRATCH/xdg/systemd/user/babelforever.service"; check "unit command quoted" $?
+grep -q 'Exec="' "$H/.local/share/applications/babelforever.desktop"; check "menu entry command quoted" $?
+
 echo "$((total - failures))/$total installer checks passed"
 [ "$failures" -eq 0 ]
