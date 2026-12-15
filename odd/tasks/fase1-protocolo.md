@@ -1,7 +1,7 @@
 # Fase 1 · Protocolo y addon mínimo
 
 Objective: PRD.md Fase 1 — shared pixel/paste protocol (Lua + Python, same vectors), minimal addon that paints received whispers and a receiver that shows pasted messages, and a program that prints decoded whispers in the terminal.
-Branch: `feat/fase1-protocolo` · Delivery: ask-on-risk (forecast ~750 authored lines) · Runners: `python3 -m unittest discover -s tests/python -t .` and `nvim -l tests/lua/test_protocol.lua` (LuaJIT, Lua 5.1 + `bit`, same as WoW).
+Branch: `feat/fase1-protocolo` · Delivery: ask-on-risk (forecast ~750 authored lines) · Runners: `python3 -m unittest discover -s tests/python` and `nvim -l tests/lua/test_protocol.lua` (LuaJIT, Lua 5.1 + `bit`, same as WoW).
 
 ## Specs
 
@@ -17,9 +17,9 @@ Branch: `feat/fase1-protocolo` · Delivery: ask-on-risk (forecast ~750 authored 
 
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2, S3 (parsing), S7 | inline (shared contract, written first) | pending | |
-| T2 | S3 (display), S4, S5 | delegated writer (parallel with T3: disjoint `addon/` surface, ~200 lines) | pending | |
-| T3 | S6 | delegated writer (parallel with T2: disjoint `app/` surface, ~200 lines) | pending | |
+| T1 | S1, S2, S3 (parsing), S7 | inline (shared contract, written first) | done | 3acc02f · RED: module missing in both runners · GREEN: 11 Python tests, 28 Lua checks |
+| T2 | S3 (display), S4, S5 | inline (see L4) | pending | |
+| T3 | S6 | inline (see L4) | in progress | |
 | T4 | S3, S4, S6 acceptance in game | inline (user runs in game) | pending | |
 
 ## Log
@@ -27,3 +27,5 @@ Branch: `feat/fase1-protocolo` · Delivery: ask-on-risk (forecast ~750 authored 
 - L1 (2026-12-15, user, verbatim): "si, arranquemos la fase 1"
 - L2: Context: PRD v2 (pixels + clipboard) approved after Phase 0 on Linux passed (fase0/INFORME.md). TranslateForever will be removed, so the top-left corner is ours.
 - L3: Lua test runner: `nvim -l` (NVIM 0.12.6 → LuaJIT 2.1, `_VERSION` Lua 5.1, `bit` available); no new dependency.
+- L4: Route change T2/T3 → inline: each is ~150 lines adapted from Phase 0 probe code already verified in game and held in parent context; a writer would re-read all of it. Writer trigger is borderline, so inline per "when in doubt work inline".
+- L5: Dedupe trap: the addon restarts seq at 1 after /reload, so the program dedupes by seq only within a short time window (same frame captured several times, or A-B-A flicker seen in Phase 0), never forever.
