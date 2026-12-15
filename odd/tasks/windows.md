@@ -17,10 +17,10 @@ Delivery: ask-on-risk. Runners: `python3 -m unittest discover -s tests/python`, 
 
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2 | inline | done locally, Windows-only tests need CI | 8200c22 (+ UTF-8 piped output in d77aa29); RED import error → GREEN, 4 Win32 tests skip on Linux |
+| T1 | S1, S2 | inline | done (CI windows-latest: 4 Win32 tests pass) | 8200c22 (+ UTF-8 piped output in d77aa29); RED import error → GREEN, 4 Win32 tests skip on Linux |
 | T2 | S3 | inline | done | 7e4be44; RED 5 errors → GREEN; real Linux diagnostico unchanged |
-| T3 | S4 | inline | written, needs CI (windows-package job) | d77aa29 |
-| T4 | S5, S6 | inline | written, needs CI (tests/ps/test_instalar.ps1, 22 checks) | d77aa29 |
+| T3 | S4 | inline | done (CI builds the zip, 36 MB artifact; console exe runs) | d77aa29 |
+| T4 | S5, S6 | inline | done (CI 22/22 installer checks against the built exes) | d77aa29 |
 | T5 | S7 | user (Windows PC) | pending | |
 
 Risk: item 5 (installer, packaging, CI) and item 6 for Windows-only code that cannot run on the Linux dev machine (covered by CI on windows-latest with faked Win32 calls where possible).
@@ -29,3 +29,4 @@ Risk: item 5 (installer, packaging, CI) and item 6 for Windows-only code that ca
 
 - L1 (2026-12-15, user, verbatim): "arranquemos con la versión de windows"
 - L2 (2026-12-15): No PowerShell or Windows locally, so Win32 ctypes, PyInstaller and instalar.ps1 are only checked by CI on windows-latest. Decisions: two exes (BabelForever.exe windowed, babelforever-consola.exe for diagnostico/crear-config); installer is release-zip only (from source, README documents `py -m babelforever`); .ps1 files UTF-8 with BOM + CRLF for Windows PowerShell 5.1; piped output on Windows forced to UTF-8 (✓/✗ crash cp1252). Pushing feat/windows to run CI needs the user's OK.
+- L3 (2026-12-15): User approved pushing feat/windows ("si, súbela"). CI run 1 failed only test_unknown_game_folder_points_to_installer (platform-dependent hint; pinned to linux in e8e8041). Run 49647414152: ubuntu + windows tests green, windows-package green (build, console exe --help, 22/22 instalar.ps1 checks incl. diagnostico finding the addon). Pending: independent verifier (risk item 5), T5 on a real Windows PC, publishing a Release with the zip (user decision).
