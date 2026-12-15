@@ -26,7 +26,7 @@ requests_per_minute = 30
 [api]
 # Groq: la API más rápida. Crea tu clave gratis en https://console.groq.com
 base_url = "https://api.groq.com/openai/v1"
-model = "llama-3.3-70b-versatile"
+model = "qwen/qwen3.8-27b"
 # Pega tu clave entre las comillas (o usa la variable BABELFOREVER_API_KEY).
 key = ""
 """
@@ -39,7 +39,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class ApiSettings:
     base_url: str = "https://api.groq.com/openai/v1"
-    model: str = "llama-3.3-70b-versatile"
+    model: str = "qwen/qwen3.8-27b"
     key: str = field(default="", repr=False)
 
 
