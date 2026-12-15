@@ -104,7 +104,7 @@ class AddonCheckTest(unittest.TestCase):
 
     def test_unknown_game_folder_points_to_installer(self):
         with tempfile.TemporaryDirectory() as tmp:
-            check = diagnose.check_addon(pathlib.Path(tmp) / "juego")
+            check = diagnose.check_addon(pathlib.Path(tmp) / "juego", system="linux")
         self.assertFalse(check.ok)
         self.assertIn("instalar.sh", check.detail)
 
