@@ -42,6 +42,17 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(calls, ["dpi"])
 
 
+    def test_piped_output_becomes_utf8(self):
+        import io
+        from babelforever import __main__ as entry
+        raw = io.BytesIO()
+        piped = io.TextIOWrapper(raw, encoding="cp1252")
+        entry.use_utf8_output([piped, None])
+        print("✓ Addon", file=piped)
+        piped.flush()
+        self.assertEqual(raw.getvalue().decode("utf-8").strip(), "✓ Addon")
+
+
 class WindowsPlatformTest(unittest.TestCase):
     def test_game_active_only_when_foreground_window_is_the_game(self):
         self.assertTrue(windows.Windows(FakeApi()).is_game_active())

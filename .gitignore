@@ -32,3 +32,6 @@ skills-lock.json
 .idea/
 *.swp
 .DS_Store
+
+# PyInstaller
+*.spec

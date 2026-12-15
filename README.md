@@ -2,19 +2,49 @@
 
 Traductor de chat para **WoW Forever**. Lo que otros jugadores te escriben en inglés aparece en español en el chat del juego, y tú respondes en español con `/en` para que les llegue en inglés.
 
-Funciona en **Linux con X11**. Windows todavía no está disponible.
+Funciona en **Linux con X11** y en **Windows 10 u 11** (la versión de Windows está en pruebas).
 
-## Instalación rápida (unos 10 minutos)
+## Clave de Groq (gratis, en los dos sistemas)
+
+1. Entra en <https://console.groq.com> y crea una cuenta.
+2. Ve a **API Keys** → **Create API Key** y copia la clave (empieza por `gsk_`).
+3. Guárdala: Groq solo la muestra una vez. No la compartas con nadie.
+
+## Instalación en Windows (unos 10 minutos)
+
+1. **Descarga** `BabelForever-windows.zip` de la página **Releases** de este repositorio y descomprímelo (clic derecho → **Extraer todo**).
+2. **Ejecuta el instalador**: abre la carpeta descomprimida, haz clic derecho sobre `instalar.ps1` → **Ejecutar con PowerShell**. Busca solo la carpeta del juego. Si no la encuentra, abre PowerShell en esa carpeta e indícala tú (la que termina en `_forever_`):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File instalar.ps1 -Juego "C:\ruta\World of Warcraft\_forever_"
+   ```
+3. **Pega tu clave** en `%APPDATA%\babelforever\config.toml` (escribe esa ruta en la barra del Explorador de archivos y abre el archivo con el Bloc de notas), en la línea `key = ""`.
+4. **Comprueba que todo está bien** en PowerShell:
+   ```powershell
+   & "$env:LOCALAPPDATA\BabelForever\babelforever-consola.exe" diagnostico
+   ```
+5. Abre **BabelForever** desde el menú Inicio.
+
+**Si Windows avisa de que el programa no es seguro** («Windows protegió su PC» o el antivirus): ocurre porque el programa captura una zona de la pantalla y pulsa `Ctrl+V`, y no está firmado. Pulsa **Más información** → **Ejecutar de todas formas**. Si prefieres no usar el `.exe`, puedes ejecutarlo con Python 3.11 o más nuevo desde el código fuente:
+
+```powershell
+py -m pip install pillow
+$env:PYTHONPATH = "app"; py -m babelforever
+```
+
+| Opción de `instalar.ps1` | Qué hace |
+| --- | --- |
+| `-Juego <carpeta>` | Usa esa carpeta del juego en vez de buscarla. |
+| `-Inicio` | Abre BabelForever solo cada vez que inicias sesión en Windows. |
+
+Para **actualizar**, descarga el zip nuevo y ejecuta `instalar.ps1` otra vez (con BabelForever cerrado). Tu configuración y tu clave no se tocan.
+
+## Instalación en Linux (unos 10 minutos)
 
 1. **Instala los requisitos** (una sola vez):
    ```bash
    sudo apt install python3 python3-pil python3-tk xdotool xclip
    ```
-2. **Consigue tu clave de Groq** (gratis):
-   1. Entra en <https://console.groq.com> y crea una cuenta.
-   2. Ve a **API Keys** → **Create API Key** y copia la clave (empieza por `gsk_`).
-   3. Guárdala: Groq solo la muestra una vez. No la compartas con nadie.
-3. **Ejecuta el instalador** desde la carpeta de BabelForever:
+2. **Ejecuta el instalador** desde la carpeta de BabelForever:
    ```bash
    ./instalar.sh
    ```
@@ -22,11 +52,11 @@ Funciona en **Linux con X11**. Windows todavía no está disponible.
    ```bash
    ./instalar.sh --juego "/ruta/a/World of Warcraft/_forever_"
    ```
-4. **Pega tu clave** en el archivo `~/.config/babelforever/config.toml`, en la línea `key = ""`:
+3. **Pega tu clave** en el archivo `~/.config/babelforever/config.toml`, en la línea `key = ""`:
    ```toml
    key = "gsk_tu_clave_aquí"
    ```
-5. **Comprueba que todo está bien**:
+4. **Comprueba que todo está bien**:
    ```bash
    babelforever diagnostico
    ```
@@ -34,7 +64,7 @@ Funciona en **Linux con X11**. Windows todavía no está disponible.
 
 ## Cómo se usa
 
-1. Abre **BabelForever** desde el menú de aplicaciones (o escribe `babelforever` en una terminal).
+1. Abre **BabelForever** desde el menú de aplicaciones o el menú Inicio (en Linux también con `babelforever` en una terminal). Ábrelo **una sola vez**: si hay dos abiertos, las traducciones llegan dobles.
 2. Abre el juego. En la pantalla de personajes, botón **AddOns**, comprueba que **BabelForever** está activado.
 3. Juega con normalidad. Para que las traducciones lleguen, el programa tiene que estar abierto.
 
@@ -66,7 +96,7 @@ Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar
 | **Susurros**, **Grupo**, **Banda** | Activa (verde) o desactiva (gris) la traducción de ese canal. |
 | **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic se envían en inglés al grupo o a la banda al momento (ya vienen traducidas). |
 
-## Opciones del instalador
+## Opciones del instalador de Linux
 
 | Opción | Qué hace |
 | --- | --- |
@@ -77,7 +107,7 @@ Para **actualizar**, ejecuta `./instalar.sh` otra vez. Tu configuración y tu cl
 
 ## Si algo no funciona
 
-Empieza siempre por `babelforever diagnostico`. Además:
+Empieza siempre por el diagnóstico: `babelforever diagnostico` en Linux, `babelforever-consola.exe diagnostico` en Windows. Además:
 
 | Problema | Solución |
 | --- | --- |
@@ -85,17 +115,19 @@ Empieza siempre por `babelforever diagnostico`. Además:
 | La primera traducción tarda mucho | Mismo motivo: abre el programa **antes** de entrar al juego. |
 | `/en` no responde | Reinicia el juego (con `/reload` a veces no se cargan los archivos nuevos del addon). |
 | «Wayland no está admitido» | En la pantalla de inicio de sesión, elige la sesión **Xorg** o **X11**. |
+| Windows: «la ejecución de scripts está deshabilitada» | Ejecuta el instalador así: `powershell -ExecutionPolicy Bypass -File instalar.ps1`. |
+| Windows: no llega ninguna traducción | Juega en modo **ventana** o **ventana completa**, no en pantalla completa exclusiva. |
 | Error de la API (HTTP 401) | La clave está mal copiada. Vuelve a pegarla en `config.toml`. |
 | Error de la API (HTTP 429) | Llegaste al límite gratuito por minuto. Espera un momento o desactiva **Banda** en la barra. |
 
 ## Privacidad
 
-- Tu clave de Groq solo se guarda en `~/.config/babelforever/config.toml`, un archivo que solo tú puedes leer. El programa nunca la muestra.
+- Tu clave de Groq solo se guarda en `~/.config/babelforever/config.toml` (Linux, un archivo que solo tú puedes leer) o en `%APPDATA%\babelforever\config.toml` (Windows, dentro de tu usuario). El programa nunca la muestra.
 - A Groq solo se envía el texto que hay que traducir. Los mensajes en español no se envían.
 
 ## Límites conocidos
 
-- Solo Linux con X11. Windows y Wayland todavía no funcionan.
+- Linux con X11 y Windows. Wayland todavía no funciona. La versión de Windows aún no se ha probado con el juego.
 - Durante un combate contra un jefe, el juego puede bloquear los mensajes que envían los addons (`/en` y **Frases**).
 - El addon toma el teclado un instante para recibir cada traducción. Nunca lo hace mientras escribes en el chat, estás en combate o te mueves: espera a que termines.
 
@@ -105,7 +137,15 @@ Empieza siempre por `babelforever diagnostico`. Además:
 python3 -m unittest discover -s tests/python    # programa
 nvim -l tests/lua/test_protocol.lua             # addon: protocolo
 nvim -l tests/lua/test_receiver.lua             # addon: receptor, /en, barra, frases
-bash tests/sh/test_instalar.sh                  # instalador
+bash tests/sh/test_instalar.sh                  # instalador de Linux
+```
+
+En Windows (PowerShell), el ejecutable y la prueba del instalador:
+
+```powershell
+py -m pip install pillow pyinstaller
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1      # crea dist\BabelForever-windows.zip
+powershell -ExecutionPolicy Bypass -File tests\ps\test_instalar.ps1
 ```
 
 El diseño completo está en [PRD.md](PRD.md).

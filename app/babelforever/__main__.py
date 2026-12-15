@@ -95,10 +95,18 @@ def _enable_dpi() -> None:
     windows.enable_dpi_awareness()
 
 
+def use_utf8_output(streams) -> None:
+    """Windows writes piped output in the old code page, where ✓ and ✗ crash print(): use UTF-8 there."""
+    for stream in streams:
+        if stream is not None and not stream.isatty() and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def prepare_system(system: str = sys.platform, enable_dpi=_enable_dpi) -> None:
     """On Windows, use real pixels so the game window position matches the screenshots (Windows S2)."""
     if system == "win32":
         enable_dpi()
+        use_utf8_output([sys.stdout, sys.stderr])
 
 
 def normalize_args(argv: list[str]) -> list[str]:
