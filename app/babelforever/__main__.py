@@ -110,6 +110,8 @@ def main(argv=None) -> int:
     if args.command == "diagnostico":
         from . import diagnose
         return diagnose.run()
+    if args.command == "crear-config":  # must work even when the existing file is broken
+        return cmd_create_config(None)
     try:
         cfg = config.load()
     except config.ConfigError as exc:

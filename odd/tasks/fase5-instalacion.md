@@ -18,7 +18,7 @@ Branch: `feat/fase5-instalacion` (from `feat/fase4-responder`) · Delivery: ask-
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | T1 | S3 | inline | done | RED/GREEN: 96 py tests; real run: all ✓ except addon record (needs instalar.sh) |
-| T2 | S2 | inline | pending | |
+| T2 | S2 | inline | done | RED/GREEN: tests/sh/test_instalar.sh 23 checks (isolated HOME, fake game, recorded systemctl) |
 | T3 | S4 | inline | pending | |
 | T4 | S5 | inline | pending | |
 | T5 | acceptance | inline (user) | pending | |
