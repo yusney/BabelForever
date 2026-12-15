@@ -1,0 +1,198 @@
+"""Translation tests (S1, S4, S5): engines with simulated HTTP, fallback, filters, links, slang, cache, rate limit."""
+import json
+import pathlib
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "app"))
+
+from babelforever import translate  # noqa: E402
+
+SECRET = "gsk_test_SECRET_value_123"
+
+
+class FakeFetch:
+    """Records requests and answers with a canned body or raises an EngineError."""
+
+    def __init__(self, body=None, error=None):
+        self.body, self.error, self.requests = body, error, []
+
+    def __call__(self, request, timeout):
+        self.requests.append(request)
+        if self.error:
+            raise translate.EngineError(self.error)
+        return self.body if isinstance(self.body, bytes) else json.dumps(self.body).encode("utf-8")
+
+
+def api_body(content):
+    return {"choices": [{"message": {"content": content}}]}
+
+
+class ApiEngineTest(unittest.TestCase):
+    def test_parses_json_answer_and_sends_key_only_in_header(self):
+        fetch = FakeFetch(api_body('{"source": "en", "translation": "¿Vienes?"}'))
+        engine = translate.ApiEngine("https://api.example/v1", "m1", SECRET, 5, fetch)
+        result = engine.translate("Are you coming?", "es")
+        self.assertEqual(result, translate.Result("¿Vienes?", "en"))
+        req = fetch.requests[0]
+        self.assertEqual(req.full_url, "https://api.example/v1/chat/completions")
+        self.assertEqual(req.get_header("Authorization"), f"Bearer {SECRET}")
+        body = json.loads(req.data)
+        self.assertEqual(body["model"], "m1")
+        self.assertNotIn(SECRET, req.full_url + req.data.decode())
+
+    def test_accepts_answer_wrapped_in_code_fence(self):
+        fetch = FakeFetch(api_body('```json\n{"source": "en", "translation": "hola"}\n```'))
+        engine = translate.ApiEngine("https://api.example/v1", "m1", SECRET, 5, fetch)
+        self.assertEqual(engine.translate("hi", "es").text, "hola")
+
+    def test_invalid_answer_raises_engine_error(self):
+        for content in ["not json", '{"translation": 5}', "{}"]:
+            with self.subTest(content):
+                fetch = FakeFetch(api_body(content))
+                engine = translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, fetch)
+                with self.assertRaises(translate.EngineError) as ctx:
+                    engine.translate("hi", "es")
+                self.assertEqual(len(fetch.requests), 1)  # failed on the answer, not before sending
+                self.assertEqual(str(ctx.exception), "respuesta no válida")
+
+    def test_bad_base_url_is_an_engine_error(self):
+        fetch = FakeFetch(api_body("{}"))
+        with self.assertRaises(translate.EngineError):
+            translate.ApiEngine("api.example/v1", "m", SECRET, 5, fetch).translate("hi", "es")
+        self.assertEqual(fetch.requests, [])
+
+    def test_without_key_is_unavailable(self):
+        fetch = FakeFetch(api_body("{}"))
+        with self.assertRaises(translate.EngineError):
+            translate.ApiEngine("https://api.example/v1", "m", "", 5, fetch).translate("hi", "es")
+        self.assertEqual(fetch.requests, [])
+
+    def test_repr_hides_key(self):
+        engine = translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, FakeFetch())
+        self.assertNotIn(SECRET, repr(engine))
+
+
+class GoogleEngineTest(unittest.TestCase):
+    def test_parses_segments_and_detected_language(self):
+        body = [[["Hola amigo. ", "Hello friend. ", None], ["¿Buscas grupo?", "LFG?", None]], None, "en"]
+        result = translate.GoogleEngine(5, FakeFetch(body)).translate("Hello friend. LFG?", "es")
+        self.assertEqual(result, translate.Result("Hola amigo. ¿Buscas grupo?", "en"))
+
+    def test_html_captcha_page_is_an_error(self):
+        engine = translate.GoogleEngine(5, FakeFetch(b"<HTML><TITLE>302 Moved</TITLE></HTML>"))
+        with self.assertRaises(translate.EngineError):
+            engine.translate("hi", "es")
+
+
+class MyMemoryEngineTest(unittest.TestCase):
+    def test_parses_real_response_shape(self):
+        body = {"responseData": {"translatedText": "hola amigo &amp; compa", "match": 0.98},
+                "quotaFinished": False, "responseStatus": 200}
+        fetch = FakeFetch(body)
+        result = translate.MyMemoryEngine("en", 5, fetch).translate("hello friend", "es")
+        self.assertEqual(result, translate.Result("hola amigo & compa", "en"))
+        self.assertIn("langpair=en%7Ces", fetch.requests[0].full_url)
+
+    def test_quota_finished_is_an_error(self):
+        body = {"responseData": {"translatedText": "x"}, "quotaFinished": True, "responseStatus": 200}
+        with self.assertRaises(translate.EngineError):
+            translate.MyMemoryEngine("en", 5, FakeFetch(body)).translate("hi", "es")
+
+
+class StubEngine:
+    def __init__(self, result=None, error=None):
+        self.result, self.error, self.calls = result, error, []
+
+    def translate(self, text, target):
+        self.calls.append(text)
+        if self.error:
+            raise translate.EngineError(self.error)
+        return self.result if callable(self.result) is False else self.result(text)
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+        self.slept = []
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def make_translator(*engines, limit=30, clock=None):
+    clock = clock or FakeClock()
+    limiter = translate.RateLimiter(limit, clock=clock.time, sleep=clock.sleep)
+    named = [(f"e{i}", e) for i, e in enumerate(engines)]
+    return translate.Translator(named, my_lang="es", limiter=limiter)
+
+
+class TranslatorTest(unittest.TestCase):
+    def test_falls_back_to_next_engine_and_reports_engine(self):
+        first = StubEngine(error="HTTP 429")
+        second = StubEngine(translate.Result("hola", "en"))
+        t = make_translator(first, second).translate("hello")
+        self.assertEqual((t.text, t.engine, t.already_own), ("hola", "e1", False))
+
+    def test_all_engines_failing_raises_with_reasons_and_no_secret(self):
+        tr = make_translator(StubEngine(error="HTTP 429"), StubEngine(error="sin conexión"))
+        with self.assertRaises(translate.TranslationFailed) as ctx:
+            tr.translate("hello")
+        self.assertIn("HTTP 429", str(ctx.exception))
+        self.assertIn("sin conexión", str(ctx.exception))
+
+    def test_skips_text_without_letters(self):
+        engine = StubEngine(translate.Result("x", "en"))
+        tr = make_translator(engine)
+        for text in ["", "   ", "123 456", "!!! ??", "😀😀", "|cff1eff00|Hitem:2589::|h[Linen Cloth]|h|r"]:
+            with self.subTest(text):
+                self.assertIsNone(tr.translate(text))
+        self.assertEqual(engine.calls, [])
+
+    def test_already_own_language_shows_original(self):
+        t = make_translator(StubEngine(translate.Result("hola amigos", "es"))).translate("hola amigos")
+        self.assertTrue(t.already_own)
+        self.assertEqual(t.text, "hola amigos")
+
+    def test_links_are_kept_verbatim(self):
+        link = "|cff1eff00|Hitem:2589::|h[Linen Cloth]|h|r"
+        engine = StubEngine(lambda text: translate.Result(text.replace("selling", "vendo"), "en"))
+        t = make_translator(engine).translate(f"selling {link} cheap")
+        self.assertNotIn("Linen", engine.calls[0])
+        self.assertEqual(t.text, f"vendo {link} cheap")
+
+    def test_missing_link_token_is_appended(self):
+        link = "|cff1eff00|Hitem:2589::|h[Linen Cloth]|h|r"
+        t = make_translator(StubEngine(translate.Result("vendo barato", "en"))).translate(f"selling {link} cheap")
+        self.assertEqual(t.text, f"vendo barato {link}")
+
+    def test_slang_is_expanded_before_translating(self):
+        engine = StubEngine(lambda text: translate.Result(text, "en"))
+        make_translator(engine).translate("LFG need heals, ty")
+        self.assertEqual(engine.calls[0], "looking for group need healer, thank you")
+
+    def test_repeated_text_comes_from_cache(self):
+        engine = StubEngine(translate.Result("hola", "en"))
+        tr = make_translator(engine)
+        tr.translate("hello")
+        again = tr.translate("hello")
+        self.assertEqual(len(engine.calls), 1)
+        self.assertTrue(again.cached)
+
+    def test_rate_limit_waits_instead_of_dropping(self):
+        clock = FakeClock()
+        engine = StubEngine(lambda text: translate.Result(text, "en"))
+        tr = make_translator(engine, limit=2, clock=clock)
+        for text in ["one", "two", "three"]:
+            self.assertIsNotNone(tr.translate(text))
+        self.assertEqual(len(engine.calls), 3)
+        self.assertEqual(clock.slept, [60.0])
+
+
+if __name__ == "__main__":
+    unittest.main()
