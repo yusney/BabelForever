@@ -196,3 +196,34 @@ class TranslatorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RobustnessTest(unittest.TestCase):
+    """Regression tests from the independent key-handling verification (finding 2)."""
+
+    def test_unusual_network_errors_become_engine_errors(self):
+        import http.client
+        import ssl
+        import unittest.mock as mock
+        for exc in [http.client.IncompleteRead(b"x"), ssl.SSLError("bad"), http.client.InvalidURL("bad"),
+                    http.client.BadStatusLine("x")]:
+            with self.subTest(type(exc).__name__), mock.patch("urllib.request.urlopen", side_effect=exc):
+                with self.assertRaises(translate.EngineError):
+                    translate.default_fetch(translate.urllib.request.Request("https://x.example"), 1)
+
+    def test_unexpected_engine_exception_falls_back(self):
+        class Broken:
+            def translate(self, text, target):
+                raise RuntimeError(SECRET)
+
+        t = make_translator(Broken(), StubEngine(translate.Result("hola", "en"))).translate("hello")
+        self.assertEqual((t.text, t.engine), ("hola", "e1"))
+
+    def test_unexpected_failure_message_hides_details(self):
+        class Broken:
+            def translate(self, text, target):
+                raise RuntimeError(SECRET)
+
+        with self.assertRaises(translate.TranslationFailed) as ctx:
+            make_translator(Broken()).translate("hello")
+        self.assertNotIn(SECRET, str(ctx.exception))

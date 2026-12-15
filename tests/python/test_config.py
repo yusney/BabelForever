@@ -74,3 +74,40 @@ class ConfigTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigHardeningTest(unittest.TestCase):
+    """Regression tests from the independent key-handling verification (findings 3, 4, 5)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = pathlib.Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_bad_values_raise_config_error_without_content(self):
+        for text in ['timeout = "abc"\n', 'api = "str"\n', f'[api]\nkey = ["{SECRET}"]\n']:
+            with self.subTest(text):
+                path = self.dir / "config.toml"
+                path.write_text(text, encoding="utf-8")
+                with self.assertRaises(config.ConfigError) as ctx:
+                    config.load(path, env={})
+                self.assertNotIn(SECRET, str(ctx.exception))
+
+    def test_template_is_private_even_with_open_umask(self):
+        old = os.umask(0)
+        try:
+            path = self.dir / "new" / "config.toml"
+            config.write_template(path)
+        finally:
+            os.umask(old)
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(os.stat(path.parent).st_mode), 0o700)
+
+    def test_dangling_symlink_is_not_followed(self):
+        target = self.dir / "victim.txt"
+        path = self.dir / "config.toml"
+        path.symlink_to(target)
+        self.assertFalse(config.write_template(path))
+        self.assertFalse(target.exists())

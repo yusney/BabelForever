@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import collections
 import html
+import http.client
 import json
 import re
 import socket
@@ -77,7 +78,8 @@ def default_fetch(request: urllib.request.Request, timeout: float) -> bytes:
             return response.read()
     except urllib.error.HTTPError as exc:
         raise EngineError(f"HTTP {exc.code}") from None
-    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as exc:
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        # URLError, timeouts, SSL errors, IncompleteRead, InvalidURL... never escape as raw exceptions.
         reason = getattr(exc, "reason", exc)
         if isinstance(reason, (socket.timeout, TimeoutError)):
             raise EngineError("tiempo agotado") from None
@@ -241,6 +243,9 @@ class Translator:
                 result = engine.translate(prepared, self.my_lang)
             except EngineError as exc:
                 errors.append(f"{name}: {exc}")
+                continue
+            except Exception:  # noqa: BLE001 - an engine bug must not stop the others; no details (may hold URLs)
+                errors.append(f"{name}: error inesperado")
                 continue
             already_own = result.source == self.my_lang
             translated = text if already_own else restore(result.text, links)

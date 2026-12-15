@@ -47,3 +47,13 @@ class ProcessTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PipelineRobustnessTest(unittest.TestCase):
+    def test_unexpected_error_does_not_escape(self):
+        class Exploding:
+            def translate(self, text):
+                raise RuntimeError("boom")
+
+        entry = pipeline.process(MSG, Exploding(), captured_at=0.0, clock=lambda: 0.0)
+        self.assertEqual(entry.error, "error inesperado al traducir")

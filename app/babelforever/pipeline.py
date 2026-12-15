@@ -26,6 +26,8 @@ def process(msg: protocol.Message, translator, captured_at: float, clock=time.mo
         result, error = translator.translate(msg.text), None
     except translate.TranslationFailed as exc:
         result, error = None, str(exc)
+    except Exception:  # noqa: BLE001 - keep the translate thread alive whatever happens
+        result, error = None, "error inesperado al traducir"
     return Entry(msg, result, error, round((clock() - captured_at) * 1000))
 
 
