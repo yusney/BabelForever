@@ -17,17 +17,18 @@ def run(translator, engine_names: list[str], notice: str | None = None) -> None:
     root.geometry("560x420")
     root.configure(bg=BG)
 
+    # Pack the status bar first: otherwise the Text's requested height pushes it out of the window.
+    status = tk.Label(root, anchor="w", bg="#15151a", fg=DIM, padx=10, pady=4,
+                      text="Motores: " + (", ".join(engine_names) or "ninguno"))
+    status.pack(fill="x", side="bottom")
+
     log = tk.Text(root, wrap="word", bg=BG, fg=FG, insertbackground=FG, relief="flat", padx=10, pady=8,
-                  font=("TkDefaultFont", 11), state="disabled")
+                  font=("TkDefaultFont", 11), state="disabled", height=1)
     log.tag_configure("head", foreground=DIM, font=("TkDefaultFont", 9))
     log.tag_configure("main", foreground=FG, font=("TkDefaultFont", 12, "bold"))
     log.tag_configure("orig", foreground=DIM, font=("TkDefaultFont", 10, "italic"))
     log.tag_configure("err", foreground=ERR, font=("TkDefaultFont", 10))
     log.pack(fill="both", expand=True)
-
-    status = tk.Label(root, anchor="w", bg="#15151a", fg=DIM, padx=10, pady=4,
-                      text="Motores: " + (", ".join(engine_names) or "ninguno"))
-    status.pack(fill="x", side="bottom")
 
     def append(parts: list[tuple[str, str]]) -> None:
         log.configure(state="normal")

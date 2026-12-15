@@ -21,7 +21,7 @@ Branch: `feat/fase2-traduccion` (from `feat/fase1-protocolo`) · Delivery: ask-o
 | T1 | S2, S3 | inline | done | 2af232e · RED: module missing · GREEN: 7 config tests |
 | T2 | S1, S4, S5 | inline | done | ad5746d · RED: module missing · GREEN: 44 tests; found invalid-answer tests passing for the wrong reason (bad URL), fixed |
 | T3 | S6, S7 | inline | done | 9ac2bde · 47 Python tests + 28 Lua checks; probar-motor live: api skipped (no key), google HTTP 429, mymemory 1007 ms; window smoke run 4 s without errors; crear-config mode 600 |
-| T4 | acceptance in game + live key | inline (user creates key) | in progress | |
+| T4 | acceptance in game + live key | inline (user creates key) | done (Linux) | see L9 |
 
 Risk: item 2 (credential handling, S2) → independent verifier on the key handling after its checks.
 
@@ -35,3 +35,4 @@ Risk: item 2 (credential handling, S2) → independent verifier on the key handl
 - L6: Independent verifier on key handling: no blockers; key absent from repr/str, errors, CLI output and git history; file 600 under umask 000. Fixed in one batch (2e90697) with regression tests: unusual network errors (IncompleteRead, SSL, InvalidURL) no longer kill the translate thread; bad config values raise ConfigError; dangling symlink refused; config dir 0700; `config.toml` in .gitignore. Not done (optional): key reachable via dataclasses.asdict/vars; warning for http:// base_url.
 - L7: Key works (config mode 600). Models on the user's key: llama-3.3-70b-versatile is NOT available. Live comparison (raw engine, 4 WoW phrases): qwen/qwen3.8-27b 170-239 ms, openai/gpt-oss-20b 439-731 ms, openai/gpt-oss-120b 366-784 ms; all detect Spanish input as es→es. Default model set to qwen/qwen3.8-27b in code and in the user's config (model line only).
 - L8 (2026-12-15, user, verbatim): "utilisa el mas barato" · "deja uno ya despues se ajusta el modelo segimos". qwen/qwen3.8-27b costs ~$0.80/$4.00 per M tokens (preview) vs gpt-oss-20b ~$0.075/$0.30. Measured gpt-oss-20b: reasoning_effort low gives the same translation in ~420 ms with 67 output tokens vs 201 by default. Default: openai/gpt-oss-20b + reasoning_effort = "low" (configurable). qwen returned 429 after repeated tests.
+- L9 (2026-12-15): Acceptance on Linux. Whisper "Hey, are you coming to the dungeon?" → "Hola, ¿vas a ir a la mazmorra?". Acceptance found a bug: the status bar was pushed out of the window (Text packed first with a requested height taller than the window); fixed by packing the status bar first and giving the Text height=1. Second whisper "need 1 more heals for SM, ty," → "necesito 1 sanador más para SM, gracias", status bar "Motor: api · 516 ms" (capture → translation), under the 3 s target. Windows acceptance pending.
