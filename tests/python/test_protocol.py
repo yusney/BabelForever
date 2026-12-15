@@ -1,0 +1,84 @@
+"""Protocol tests: Python implementation against the shared vectors (S1, S2, S3, S7)."""
+import json
+import pathlib
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "app"))
+
+from babelforever import protocol  # noqa: E402
+
+VECTORS = json.loads((ROOT / "tests" / "vectors" / "protocol.json").read_text(encoding="utf-8"))
+
+
+class Crc16Test(unittest.TestCase):
+    def test_standard_check_values(self):
+        for case in VECTORS["crc"]:
+            with self.subTest(case["input"]):
+                self.assertEqual(protocol.crc16(case["input"].encode("utf-8")), int(case["crc"], 16))
+
+
+class FrameTest(unittest.TestCase):
+    def test_encode_frame_and_cells_match_vectors(self):
+        for case in VECTORS["frames"]:
+            payload = case["payload"].encode("utf-8")
+            with self.subTest(case["name"]):
+                frame = protocol.encode_frame(payload)
+                self.assertEqual(frame.hex(), case["frame_hex"])
+                self.assertEqual(protocol.frame_to_cells(frame), case["cells"])
+
+    def test_build_cells_starts_with_calibration_row(self):
+        cells = protocol.build_cells(b"A")
+        self.assertEqual(cells[: protocol.COLS], [i % 8 for i in range(protocol.COLS)])
+        self.assertEqual(cells[protocol.COLS:], VECTORS["frames"][0]["cells"])
+
+    def test_decode_cells_round_trip(self):
+        for case in VECTORS["frames"]:
+            with self.subTest(case["name"]):
+                payload, reason = protocol.decode_cells(case["cells"] + [0] * 10)
+                self.assertEqual(reason, "ok")
+                self.assertEqual(payload.decode("utf-8"), case["payload"])
+
+    def test_decode_cells_rejects_corruption(self):
+        cells = list(VECTORS["frames"][1]["cells"])
+        cells[8] ^= 0b100
+        self.assertEqual(protocol.decode_cells(cells)[1], "CRC")
+
+    def test_decode_cells_rejects_truncated_frame(self):
+        cells = VECTORS["frames"][1]["cells"][:-5]
+        self.assertIsNone(protocol.decode_cells(cells)[0])
+
+
+class MessageTest(unittest.TestCase):
+    def test_build_msg_payload(self):
+        for case in VECTORS["messages"]:
+            with self.subTest(case["payload"]):
+                m = case["fields"]
+                self.assertEqual(protocol.build_msg_payload(m["seq"], m["chatType"], m["sender"], m["text"]),
+                                 case["payload"])
+
+    def test_parse_message(self):
+        for case in VECTORS["messages"]:
+            with self.subTest(case["payload"]):
+                msg = protocol.parse_message(case["payload"])
+                m = case["fields"]
+                self.assertEqual((msg.seq, msg.chat_type, msg.sender, msg.text),
+                                 (m["seq"], m["chatType"], m["sender"], m["text"]))
+
+    def test_parse_message_rejects_malformed(self):
+        for text in VECTORS["malformed"]:
+            with self.subTest(text):
+                self.assertIsNone(protocol.parse_message(text))
+
+    def test_next_seq_wraps(self):
+        for case in VECTORS["seq"]:
+            self.assertEqual(protocol.next_seq(case["current"]), case["next"])
+
+    def test_label(self):
+        self.assertEqual(protocol.label("WHISPER"), "Susurro")
+        self.assertEqual(protocol.label("Susurro"), "Susurro")
+
+
+if __name__ == "__main__":
+    unittest.main()

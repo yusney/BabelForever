@@ -1,0 +1,103 @@
+"""Pixel/paste protocol shared with the addon (addon/BabelForever/Protocol.lua).
+
+Frame: u16be(len(payload)) + payload + u16be(crc16(payload)), packed MSB first into 3-bit cells.
+Message payload: "BF1|MSG|<seq>|<chatType>|<sender>|<text>" (UTF-8, text may contain "|").
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+COLS = 64
+MAX_SEQ = 65535
+_MSG_RE = re.compile(r"^BF1\|MSG\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$", re.DOTALL)
+
+LABELS = {
+    "WHISPER": "Susurro",
+    "PARTY": "Grupo",
+    "PARTY_LEADER": "Grupo",
+    "RAID": "Banda",
+    "RAID_LEADER": "Banda",
+    "GUILD": "Hermandad",
+    "OFFICER": "Oficial",
+    "SAY": "Decir",
+    "YELL": "Gritar",
+    "CHANNEL": "Canal",
+}
+
+
+@dataclass(frozen=True)
+class Message:
+    seq: int
+    chat_type: str
+    sender: str
+    text: str
+
+
+def crc16(data: bytes) -> int:
+    """CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF)."""
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def encode_frame(payload: bytes) -> bytes:
+    return len(payload).to_bytes(2, "big") + payload + crc16(payload).to_bytes(2, "big")
+
+
+def frame_to_cells(frame: bytes) -> list[int]:
+    bits = "".join(format(b, "08b") for b in frame)
+    bits += "0" * (-len(bits) % 3)
+    return [int(bits[i:i + 3], 2) for i in range(0, len(bits), 3)]
+
+
+def build_cells(payload: bytes) -> list[int]:
+    """Calibration row followed by the frame cells."""
+    return [i % 8 for i in range(COLS)] + frame_to_cells(encode_frame(payload))
+
+
+def _cells_to_bytes(cells: list[int]) -> bytes:
+    bits = "".join(format(v, "03b") for v in cells)
+    return bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits) - 7, 8))
+
+
+def decode_cells(cells: list[int]) -> tuple[bytes | None, str]:
+    """Decodes data cells (after the calibration row). Returns (payload, "ok") or (None, reason)."""
+    head = _cells_to_bytes(cells[:6])
+    if len(head) < 2:
+        return None, "incompleta"
+    length = int.from_bytes(head[:2], "big")
+    if length == 0:
+        return None, "vacía"
+    total = 2 + length + 2
+    needed = (total * 8 + 2) // 3
+    if len(cells) < needed:
+        return None, "incompleta"
+    data = _cells_to_bytes(cells[:needed])[:total]
+    payload, crc = data[2:2 + length], int.from_bytes(data[2 + length:], "big")
+    if crc16(payload) != crc:
+        return None, "CRC"
+    return payload, "ok"
+
+
+def build_msg_payload(seq: int, chat_type: str, sender: str, text: str) -> str:
+    return f"BF1|MSG|{seq}|{chat_type}|{sender}|{text}"
+
+
+def parse_message(payload: str) -> Message | None:
+    match = _MSG_RE.match(payload)
+    if not match:
+        return None
+    seq, chat_type, sender, text = match.groups()
+    return Message(int(seq), chat_type, sender, text)
+
+
+def next_seq(seq: int) -> int:
+    return 1 if seq >= MAX_SEQ else seq + 1
+
+
+def label(chat_type: str) -> str:
+    return LABELS.get(chat_type, chat_type)
