@@ -1,0 +1,31 @@
+# Windows version
+
+Objective: the program, packaging and installer for Windows (PRD phases 0, 2–5 Windows items). Branch `feat/windows` from `main`.
+Delivery: ask-on-risk. Runners: `python3 -m unittest discover -s tests/python`, `nvim -l tests/lua/*.lua`, `bash tests/sh/test_instalar.sh`, CI windows-latest for Windows-only code; Windows acceptance needs a Windows PC (the user only has Linux: "solo trengo linux a hora").
+
+## Specs
+
+- S1 Platform layer (PRD): "Windows: API `SendInput`. [...] Solo se envían `Ctrl+V` y `Enter`, nunca texto tecla a tecla". Active window "`GetForegroundWindow` + título"; clipboard "API de Windows". Same contract as `platform/linux.py` (is_game_active, clipboard_get, clipboard_set, paste_if_game_active; paste only, never Enter, as on Linux).
+- S2 Capture on Windows: game window origin must match Pillow's screenshot coordinates under display scaling (DPI awareness).
+- S3 Diagnostics on Windows: no xdotool/xclip or X11 checks; Windows hints instead of `sudo apt`; config path `%APPDATA%\babelforever\config.toml` (PRD).
+- S4 Packaging (PRD): "un ejecutable empaquetado con PyInstaller", "compilar en CI".
+- S5 Installer (PRD): "un `instalar.ps1` o instalador que copia el addon y crea el acceso directo de inicio".
+- S6 Docs (PRD): README Windows section; "explicar en el README cómo permitirlo" (Defender/SmartScreen); "opción de ejecutar desde Python".
+- S7 Acceptance (PRD phase 5): "instalación desde cero en menos de 10 minutos en cada sistema siguiendo solo el README", plus whisper and `/en` working. Needs a Windows PC.
+
+## Tasks
+
+| ID | Specs | Route | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | S1, S2 | inline | done locally, Windows-only tests need CI | 8200c22 (+ UTF-8 piped output in d77aa29); RED import error → GREEN, 4 Win32 tests skip on Linux |
+| T2 | S3 | inline | done | 7e4be44; RED 5 errors → GREEN; real Linux diagnostico unchanged |
+| T3 | S4 | inline | written, needs CI (windows-package job) | d77aa29 |
+| T4 | S5, S6 | inline | written, needs CI (tests/ps/test_instalar.ps1, 22 checks) | d77aa29 |
+| T5 | S7 | user (Windows PC) | pending | |
+
+Risk: item 5 (installer, packaging, CI) and item 6 for Windows-only code that cannot run on the Linux dev machine (covered by CI on windows-latest with faked Win32 calls where possible).
+
+## Log
+
+- L1 (2026-12-15, user, verbatim): "arranquemos con la versión de windows"
+- L2 (2026-12-15): No PowerShell or Windows locally, so Win32 ctypes, PyInstaller and instalar.ps1 are only checked by CI on windows-latest. Decisions: two exes (BabelForever.exe windowed, babelforever-consola.exe for diagnostico/crear-config); installer is release-zip only (from source, README documents `py -m babelforever`); .ps1 files UTF-8 with BOM + CRLF for Windows PowerShell 5.1; piped output on Windows forced to UTF-8 (✓/✗ crash cp1252). Pushing feat/windows to run CI needs the user's OK.
