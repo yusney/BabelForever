@@ -10,6 +10,8 @@ ns.Pixels = Pixels
 local queue = {}
 local textures = {}
 local shownFor = 0
+local idlePayload = nil   -- painted while the queue is empty (receiver-ready state)
+local paintedPayload = nil
 
 local block = CreateFrame("Frame", nil, UIParent)
 block:SetFrameStrata("TOOLTIP")
@@ -47,12 +49,16 @@ local function Paint(cells)
 end
 
 local function ShowNext()
-  local payload = table.remove(queue, 1)
+  local payload = table.remove(queue, 1) or idlePayload
   if not payload then
+    paintedPayload = nil
     block:Hide()
     return
   end
-  Paint(ns.Protocol.BuildCells(payload))
+  if payload ~= paintedPayload then
+    Paint(ns.Protocol.BuildCells(payload))
+    paintedPayload = payload
+  end
   shownFor = 0
   block:Show()
 end
@@ -66,6 +72,15 @@ function Pixels.Enqueue(payload)
   queue[#queue + 1] = payload
   ns.Debug("Trama en cola (" .. #queue .. "): " .. #payload .. " bytes")
   if not block:IsShown() then
+    Layout()
+    ShowNext()
+  end
+end
+
+-- Shows `payload` whenever no message frame is queued; nil stops it.
+function Pixels.SetIdlePayload(payload)
+  idlePayload = payload
+  if payload and not block:IsShown() then
     Layout()
     ShowNext()
   end

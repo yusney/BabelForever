@@ -31,6 +31,7 @@ local function OnWhisper(text, sender)
   if Ambiguate then sender = Ambiguate(sender, "short") end
   seq = ns.Protocol.NextSeq(seq)
   ns.Pixels.Enqueue(ns.Protocol.BuildMsgPayload(seq, "WHISPER", sender, text))
+  ns.Receiver.Expect(seq)
 end
 
 local events = CreateFrame("Frame")
@@ -43,7 +44,7 @@ SLASH_BABELFOREVER1 = "/babel"
 SlashCmdList["BABELFOREVER"] = function(input)
   local command = (input or ""):match("^%s*(%S*)")
   if command == "recv" then
-    ns.Receiver.Open(10)
+    ns.Receiver.OpenManual(10)
   elseif command == "debug" then
     ns.debug = not ns.debug
     ns.Print("Modo de depuración " .. (ns.debug and "activado." or "desactivado."))

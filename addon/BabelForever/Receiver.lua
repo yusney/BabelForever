@@ -1,8 +1,26 @@
--- Receiver: invisible EditBox where the program pastes translated messages (S3, S5).
+-- Receiver: invisible EditBox where the program pastes translations (phase 3 S2, S3).
+-- It takes keyboard focus only while translations are pending and the player is idle:
+-- not typing in another box, not in combat, not moving. Any key the player types releases it.
 local _, ns = ...
 
 local Receiver = {}
 ns.Receiver = Receiver
+
+local WAIT_TIMEOUT = 3      -- seconds focused without a paste before giving up
+local PENDING_TTL = 15      -- seconds a message waits for its translation
+local RETRY_DELAY = 2       -- seconds after the player interrupts
+local PAUSE_AFTER = 2       -- consecutive empty timeouts before pausing (program not running?)
+local PAUSE_SECONDS = 60
+local PREFIX = "BF1|"
+
+local pending = {}          -- message id -> expiry time
+local focused = false
+local received = 0
+local lastActivity = 0
+local retryAt = 0
+local pausedUntil = 0
+local emptyTimeouts = 0
+local manualUntil = 0
 
 local box = CreateFrame("EditBox", "BabelForeverReceiver", UIParent)
 box:SetSize(200, 20)
@@ -13,15 +31,45 @@ box:SetFontObject(ChatFontNormal)
 box:SetMaxLetters(4000)
 box:Hide()
 
-local openToken = 0
+local function HasPending()
+  return next(pending) ~= nil
+end
 
-local function Close()
+local function Release()
+  if not focused then return end
+  focused = false
   box:SetText("")
   box:ClearFocus()
   box:Hide()
+  ns.Pixels.SetIdlePayload(nil)
 end
 
-local function Show(msg)
+local function Focus(now)
+  focused = true
+  received = 0
+  lastActivity = now
+  box:Show()
+  box:SetText("")
+  box:SetFocus()
+  ns.Pixels.SetIdlePayload(ns.Protocol.BuildReadyPayload(received))
+end
+
+local function PlayerIsIdle()
+  return GetCurrentKeyBoardFocus() == nil and not InCombatLockdown() and not IsPlayerMoving()
+end
+
+local function OpenChat()
+  local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
+  if open then open("") end
+end
+
+local function Interrupt(openChat)
+  Release()
+  retryAt = GetTime() + RETRY_DELAY
+  if openChat then OpenChat() end
+end
+
+local function ShowLine(msg)
   local line = ns.Protocol.FormatLine(msg)
   local info = ChatTypeInfo and ChatTypeInfo[msg.chatType]
   if info then
@@ -31,26 +79,88 @@ local function Show(msg)
   end
 end
 
-box:SetScript("OnEscapePressed", Close)
-box:SetScript("OnEnterPressed", function(self)
-  local raw = self:GetText()
-  Close()
-  local msg = ns.Protocol.ParsePaste(raw)
-  if msg then
-    Show(msg)
+local function Handle(msg)
+  local now = GetTime()
+  if msg.kind == "MSG" and (pending[msg.id] or now < manualUntil) then
+    pending[msg.id] = nil
+    ShowLine(msg)
+  elseif msg.kind == "DONE" and pending[msg.id] then
+    pending[msg.id] = nil
+    ns.Debug("Mensaje " .. msg.id .. " sin línea que mostrar.")
   else
-    ns.Debug("Texto pegado no reconocido, ignorado.")
+    ns.Debug("Pegado repetido o desconocido, ignorado.")
+  end
+  received = received + 1
+  lastActivity = now
+  emptyTimeouts = 0
+  box:SetText("")
+  ns.Pixels.SetIdlePayload(ns.Protocol.BuildReadyPayload(received))
+end
+
+-- The player typing (not our paste): the text stops looking like the start of "BF1|".
+box:SetScript("OnTextChanged", function(self, userInput)
+  if not userInput or not focused then return end
+  local text = self:GetText() or ""
+  if text ~= "" and PREFIX:sub(1, #text) ~= text and text:sub(1, #PREFIX) ~= PREFIX then
+    ns.Debug("Has tecleado: suelto el teclado.")
+    Interrupt(false)
   end
 end)
 
-function Receiver.Open(seconds)
-  box:Show()
-  box:SetText("")
-  box:SetFocus()
-  openToken = openToken + 1
-  local token = openToken
-  ns.Debug("Receptor abierto " .. seconds .. " s.")
+box:SetScript("OnEscapePressed", function() Interrupt(false) end)
+
+box:SetScript("OnEnterPressed", function(self)
+  local msg = ns.Protocol.ParsePaste(self:GetText())
+  if msg then
+    Handle(msg)
+  else
+    Interrupt(true) -- the player pressed Enter to chat
+  end
+end)
+
+local function Tick()
+  local now = GetTime()
+  for id, expiry in pairs(pending) do
+    if now > expiry then pending[id] = nil end
+  end
+  if focused then
+    if now < manualUntil then return end
+    if not HasPending() then
+      Release()
+    elseif now - lastActivity > WAIT_TIMEOUT then
+      Release()
+      if received == 0 then
+        emptyTimeouts = emptyTimeouts + 1
+        if emptyTimeouts >= PAUSE_AFTER then
+          emptyTimeouts = 0
+          pausedUntil = now + PAUSE_SECONDS
+          ns.Debug("El programa no responde: pauso el receptor " .. PAUSE_SECONDS .. " s.")
+        end
+      end
+      retryAt = now + RETRY_DELAY
+    end
+  elseif HasPending() and now >= retryAt and now >= pausedUntil and PlayerIsIdle() then
+    Focus(now)
+  end
+end
+
+C_Timer.NewTicker(0.1, Tick)
+
+local combat = CreateFrame("Frame")
+combat:RegisterEvent("PLAYER_REGEN_DISABLED")
+combat:SetScript("OnEvent", function() Release() end)
+
+-- Called for each message painted to the program.
+function Receiver.Expect(id)
+  pending[id] = GetTime() + PENDING_TTL
+end
+
+-- /babel recv: manual focus for tests, accepts any MSG paste.
+function Receiver.OpenManual(seconds)
+  local now = GetTime()
+  manualUntil = now + seconds
+  if not focused then Focus(now) end
   C_Timer.After(seconds, function()
-    if token == openToken and box:IsShown() then Close() end
+    if GetTime() >= manualUntil then Release() end
   end)
 end
