@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: BabelForever
+## Notes: Traductor de chat: muestra en español lo que otros escriben en inglés. Necesita el programa BabelForever.
+## Version: 0.1.0
+Protocol.lua
+Core.lua
+Pixels.lua
+Receiver.lua
