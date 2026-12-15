@@ -77,13 +77,22 @@ function Protocol.BuildMsgPayload(seq, chatType, sender, text)
 end
 
 -- Parses text pasted into the receiver. The EditBox doubles every pasted "|", so undo that first.
--- Returns { id, chatType, sender, text } or nil.
+-- Returns { kind = "MSG", id, chatType, sender, text }, { kind = "DONE", id } or nil.
 function Protocol.ParsePaste(raw)
   if type(raw) ~= "string" then return nil end
   local text = raw:gsub("||", "|")
   local id, chatType, sender, body = text:match("^BF1|MSG|(%d+)|([^|]+)|([^|]+)|(.+)$")
-  if not id then return nil end
-  return { id = tonumber(id), chatType = chatType, sender = sender, text = body }
+  if id then
+    return { kind = "MSG", id = tonumber(id), chatType = chatType, sender = sender, text = body }
+  end
+  local doneId = text:match("^BF1|DONE|(%d+)$")
+  if doneId then return { kind = "DONE", id = tonumber(doneId) } end
+  return nil
+end
+
+-- Pixel payload: the receiver has focus and waits; n = pastes received in this focus session.
+function Protocol.BuildReadyPayload(n)
+  return "BF1|RDY|" .. n
 end
 
 function Protocol.Label(chatType)

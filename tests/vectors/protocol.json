@@ -525,7 +525,10 @@
     "BF1|MSG|1|WHISPER|Kara|",
     "BF2|MSG|1|WHISPER|Kara|hi",
     "BF1|MSG|1||Kara|hi",
-    "BF1|MSG|1|WHISPER||hi"
+    "BF1|MSG|1|WHISPER||hi",
+    "BF1|DONE|x",
+    "BF1|DONE|",
+    "BF1|RDY|"
   ],
   "seq": [
     {
@@ -539,6 +542,26 @@
     {
       "current": 65535,
       "next": 1
+    }
+  ],
+  "ready": [
+    {
+      "payload": "BF1|RDY|0",
+      "n": 0
+    },
+    {
+      "payload": "BF1|RDY|12",
+      "n": 12
+    }
+  ],
+  "done": [
+    {
+      "input": "BF1||DONE||7",
+      "id": 7
+    },
+    {
+      "input": "BF1|DONE|12",
+      "id": 12
     }
   ]
 }

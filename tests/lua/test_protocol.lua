@@ -48,6 +48,20 @@ for _, case in ipairs(V.paste) do
   check("paste " .. case.input, msg and P.FormatLine(msg) or vim.NIL, case.line)
 end
 
+for _, case in ipairs(V.ready) do
+  check("ready " .. case.n, P.BuildReadyPayload(case.n), case.payload)
+end
+
+for _, case in ipairs(V.done) do
+  local msg = P.ParsePaste(case.input)
+  check("done " .. case.input, msg and { kind = msg.kind, id = msg.id } or vim.NIL, { kind = "DONE", id = case.id })
+end
+
+for _, case in ipairs(V.paste) do
+  local msg = P.ParsePaste(case.input)
+  check("paste kind " .. case.input, msg and msg.kind or vim.NIL, "MSG")
+end
+
 for _, text in ipairs(V.malformed) do
   check("malformed " .. text, P.ParsePaste(text), nil)
 end

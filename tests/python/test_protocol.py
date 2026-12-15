@@ -71,6 +71,23 @@ class MessageTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertIsNone(protocol.parse_message(text))
 
+    def test_parse_frame_ready(self):
+        for case in VECTORS["ready"]:
+            with self.subTest(case["payload"]):
+                self.assertEqual(protocol.parse_frame(case["payload"]), protocol.Ready(case["n"]))
+
+    def test_parse_frame_message(self):
+        case = VECTORS["messages"][0]
+        self.assertEqual(protocol.parse_frame(case["payload"]), protocol.parse_message(case["payload"]))
+
+    def test_parse_frame_rejects_malformed(self):
+        for text in VECTORS["malformed"]:
+            with self.subTest(text):
+                self.assertIsNone(protocol.parse_frame(text))
+
+    def test_build_done_payload(self):
+        self.assertEqual(protocol.build_done_payload(12), "BF1|DONE|12")
+
     def test_next_seq_wraps(self):
         for case in VECTORS["seq"]:
             self.assertEqual(protocol.next_seq(case["current"]), case["next"])

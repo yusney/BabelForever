@@ -2,6 +2,7 @@
 
 Frame: u16be(len(payload)) + payload + u16be(crc16(payload)), packed MSB first into 3-bit cells.
 Message payload: "BF1|MSG|<seq>|<chatType>|<sender>|<text>" (UTF-8, text may contain "|").
+Receiver ready: "BF1|RDY|<n>" (pixels). Nothing to show for a message: "BF1|DONE|<id>" (paste).
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 COLS = 64
 MAX_SEQ = 65535
 _MSG_RE = re.compile(r"^BF1\|MSG\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$", re.DOTALL)
+_RDY_RE = re.compile(r"^BF1\|RDY\|(\d+)$")
 
 LABELS = {
     "WHISPER": "Susurro",
@@ -32,6 +34,12 @@ class Message:
     chat_type: str
     sender: str
     text: str
+
+
+@dataclass(frozen=True)
+class Ready:
+    """The addon receiver has keyboard focus and waits for pastes; n = pastes received so far."""
+    n: int
 
 
 def crc16(data: bytes) -> int:
@@ -93,6 +101,19 @@ def parse_message(payload: str) -> Message | None:
         return None
     seq, chat_type, sender, text = match.groups()
     return Message(int(seq), chat_type, sender, text)
+
+
+def parse_frame(payload: str) -> Message | Ready | None:
+    """Parses any pixel payload the addon paints."""
+    match = _RDY_RE.match(payload)
+    if match:
+        return Ready(int(match.group(1)))
+    return parse_message(payload)
+
+
+def build_done_payload(message_id: int) -> str:
+    """Paste payload telling the addon there is nothing to show for this message."""
+    return f"BF1|DONE|{message_id}"
 
 
 def next_seq(seq: int) -> int:
