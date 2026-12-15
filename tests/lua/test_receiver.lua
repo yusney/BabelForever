@@ -25,6 +25,11 @@ local function NewGame()
   _G.ChatFrameUtil = nil
   _G.ChatFrame_OpenChat = function() g.chatOpened = g.chatOpened + 1; g.kb = "chat" end
   _G.Ambiguate = nil
+  _G.BabelForeverDB = nil
+  g.sent, g.painted = {}, {}
+  _G.SendChatMessage = function(text, chatType, _, target)
+    g.sent[#g.sent + 1] = { text = text, chatType = chatType, target = target }
+  end
   local noop = function() end
   _G.CreateFrame = function()
     local f = { scripts = {}, text = "", shown = false }
@@ -44,8 +49,13 @@ local function NewGame()
     return f
   end
   g.ns = {}
-  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver" }) do
+  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply" }) do
     assert(loadfile("addon/BabelForever/" .. name .. ".lua"))("BabelForever", g.ns)
+  end
+  local enqueue = g.ns.Pixels.Enqueue
+  g.ns.Pixels.Enqueue = function(payload)
+    g.painted[#g.painted + 1] = payload
+    enqueue(payload)
   end
   for _, f in ipairs(g.frames) do
     if f.scripts.OnEnterPressed then g.box = f end
@@ -59,7 +69,14 @@ local function NewGame()
       ticker()
     end
   end
-  function g.whisper(text) g.events.scripts.OnEvent(g.events, "CHAT_MSG_WHISPER", text, "Bob") end
+  function g.whisper(text, sender) g.events.scripts.OnEvent(g.events, "CHAT_MSG_WHISPER", text, sender or "Bob") end
+  function g.slash(name, input) _G.SlashCmdList[name](input) end
+  function g.printed(fragment)
+    for _, line in ipairs(g.lines) do
+      if line:find(fragment, 1, true) then return true end
+    end
+    return false
+  end
   function g.paste(text)
     g.box.text = text
     g.box.scripts.OnTextChanged(g.box, true)
@@ -133,6 +150,76 @@ do -- combat starts while waiting: released
   end
   check("combat start: released", g.kb, nil)
   check("combat start: RDY gone", g.block.shown, false)
+end
+
+do -- /en replies to the last whisper with its full name; the SEND paste sends it (phase 4 S2, S3)
+  local g = NewGame()
+  g.now = 1
+  g.whisper("are you coming?", "Kara-Mograine")
+  g.advance(0.5)
+  g.paste("BF1||MSG||1||WHISPER||Kara-Mograine||¿vienes?")
+  g.slash("BABELFOREVEREN", "vale, voy")
+  check("en: REPLY painted", g.painted[#g.painted], "BF1|REPLY|2|WHISPER|Kara-Mograine|vale, voy")
+  g.advance(0.5)
+  check("en: receiver waits for the translation", g.kb, g.box)
+  g.paste("BF1||SEND||2||OK, coming")
+  check("send: one message", #g.sent, 1)
+  check("send: text", g.sent[1] and g.sent[1].text, "OK, coming")
+  check("send: whisper", g.sent[1] and g.sent[1].chatType, "WHISPER")
+  check("send: target", g.sent[1] and g.sent[1].target, "Kara-Mograine")
+  g.paste("BF1||SEND||2||OK, coming")
+  check("send: duplicate paste not resent", #g.sent, 1)
+end
+
+do -- channels, missing whisper target, unknown ids, long text
+  local g = NewGame()
+  g.now = 1
+  g.slash("BABELFOREVEREN", "hola a todos")
+  check("en without whisper: nothing painted", #g.painted, 0)
+  check("en without whisper: explains", g.printed("/en g"), true)
+  g.slash("BABELFOREVEREN", "g ¿alguien para mazmorra?")
+  check("en g: guild REPLY", g.painted[#g.painted], "BF1|REPLY|1|GUILD|-|¿alguien para mazmorra?")
+  g.slash("BABELFOREVEREN", "P vamos")
+  check("en p: party REPLY", g.painted[#g.painted], "BF1|REPLY|2|PARTY|-|vamos")
+  g.slash("BABELFOREVEREN", "")
+  check("en empty: nothing painted", #g.painted, 2)
+  g.advance(0.5)
+  g.paste("BF1||SEND||99||spoofed")
+  check("send unknown id: nothing sent", #g.sent, 0)
+  g.paste("BF1||SEND||1||" .. string.rep("word ", 60))
+  check("send long: split in two", #g.sent, 2)
+  check("send long: guild", g.sent[1] and g.sent[1].chatType, "GUILD")
+  check("send long: target nil", g.sent[1] and g.sent[1].target, nil)
+end
+
+do -- failures tell the player nothing was sent (S4)
+  local g = NewGame()
+  g.now = 1
+  g.slash("BABELFOREVEREN", "g primera")
+  g.slash("BABELFOREVEREN", "g segunda")
+  g.advance(0.5)
+  g.paste("BF1||DONE||1")
+  check("done reply: nothing sent", #g.sent, 0)
+  check("done reply: says not sent", g.printed("No se envió"), true)
+  check("done reply: shows original", g.printed("primera"), true)
+  g.advance(16)
+  check("expired reply: shows original", g.printed("segunda"), true)
+end
+
+do -- confirmation (S5): show, then /si sends
+  local g = NewGame()
+  g.now = 1
+  g.slash("BABELFOREVER", "confirmar")
+  check("confirm: saved", _G.BabelForeverDB and _G.BabelForeverDB.confirm, true)
+  g.slash("BABELFOREVEREN", "g vamos")
+  g.advance(0.5)
+  g.paste("BF1||SEND||1||let's go")
+  check("confirm: not sent yet", #g.sent, 0)
+  check("confirm: asks /si", g.printed("/si"), true)
+  g.slash("BABELFOREVERSI", "")
+  check("confirm: sent after /si", g.sent[1] and g.sent[1].text, "let's go")
+  g.slash("BABELFOREVERSI", "")
+  check("confirm: /si twice sends once", #g.sent, 1)
 end
 
 print(string.format("%d/%d receiver checks passed", total - failures, total))

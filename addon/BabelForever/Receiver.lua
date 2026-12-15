@@ -13,7 +13,7 @@ local PAUSE_AFTER = 2       -- consecutive empty timeouts before pausing (progra
 local PAUSE_SECONDS = 60
 local PREFIX = "BF1|"
 
-local pending = {}          -- message id -> expiry time
+local pending = {}          -- id -> { expiry, reply = nil | { chatType, target, text } }
 local focused = false
 local received = 0
 local lastActivity = 0
@@ -81,12 +81,21 @@ end
 
 local function Handle(msg)
   local now = GetTime()
-  if msg.kind == "MSG" and (pending[msg.id] or now < manualUntil) then
+  local entry = pending[msg.id]
+  local reply = entry and entry.reply
+  if msg.kind == "MSG" and ((entry and not reply) or now < manualUntil) then
     pending[msg.id] = nil
     ShowLine(msg)
-  elseif msg.kind == "DONE" and pending[msg.id] then
+  elseif msg.kind == "SEND" and reply then
     pending[msg.id] = nil
-    ns.Debug("Mensaje " .. msg.id .. " sin línea que mostrar.")
+    ns.Reply.Deliver(reply, msg.text)
+  elseif msg.kind == "DONE" and entry then
+    pending[msg.id] = nil
+    if reply then
+      ns.Reply.Failed(reply, "no se pudo traducir")
+    else
+      ns.Debug("Mensaje " .. msg.id .. " sin línea que mostrar.")
+    end
   else
     ns.Debug("Pegado repetido o desconocido, ignorado.")
   end
@@ -125,8 +134,11 @@ end)
 
 local function Tick()
   local now = GetTime()
-  for id, expiry in pairs(pending) do
-    if now > expiry then pending[id] = nil end
+  for id, entry in pairs(pending) do
+    if now > entry.expiry then
+      pending[id] = nil
+      if entry.reply then ns.Reply.Failed(entry.reply, "la traducción tardó demasiado") end
+    end
   end
   if focused then
     if now < manualUntil then return end
@@ -155,9 +167,9 @@ local combat = CreateFrame("Frame")
 combat:RegisterEvent("PLAYER_REGEN_DISABLED")
 combat:SetScript("OnEvent", function() Release() end)
 
--- Called for each message painted to the program.
-function Receiver.Expect(id)
-  pending[id] = GetTime() + PENDING_TTL
+-- Called for each frame painted to the program; reply is set for the player's own /en text.
+function Receiver.Expect(id, reply)
+  pending[id] = { expiry = GetTime() + PENDING_TTL, reply = reply }
 end
 
 -- /babel recv: manual focus for tests, accepts any MSG paste.
