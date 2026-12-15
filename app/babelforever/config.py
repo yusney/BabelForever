@@ -26,7 +26,9 @@ requests_per_minute = 30
 [api]
 # Groq: la API más rápida. Crea tu clave gratis en https://console.groq.com
 base_url = "https://api.groq.com/openai/v1"
-model = "qwen/qwen3.8-27b"
+model = "openai/gpt-oss-20b"
+# Razonamiento del modelo: "low" es más barato y igual de rápido para traducir chat.
+reasoning_effort = "low"
 # Pega tu clave entre las comillas (o usa la variable BABELFOREVER_API_KEY).
 key = ""
 """
@@ -39,7 +41,8 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class ApiSettings:
     base_url: str = "https://api.groq.com/openai/v1"
-    model: str = "qwen/qwen3.8-27b"
+    model: str = "openai/gpt-oss-20b"
+    reasoning_effort: str = "low"
     key: str = field(default="", repr=False)
 
 
@@ -84,6 +87,7 @@ def _build(data: dict, env) -> Config:
     api = ApiSettings(
         base_url=str(api_data.get("base_url", defaults.base_url)).rstrip("/"),
         model=str(api_data.get("model", defaults.model)),
+        reasoning_effort=str(api_data.get("reasoning_effort", defaults.reasoning_effort)),
         key=_key(env.get(ENV_KEY) or api_data.get("key", "")),
     )
     return Config(

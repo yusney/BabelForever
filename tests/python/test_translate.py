@@ -69,6 +69,13 @@ class ApiEngineTest(unittest.TestCase):
             translate.ApiEngine("https://api.example/v1", "m", "", 5, fetch).translate("hi", "es")
         self.assertEqual(fetch.requests, [])
 
+    def test_reasoning_effort_sent_only_when_set(self):
+        fetch = FakeFetch(api_body('{"source": "en", "translation": "hola"}'))
+        translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, fetch, reasoning_effort="low").translate("hi", "es")
+        translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, fetch).translate("hi", "es")
+        self.assertEqual(json.loads(fetch.requests[0].data)["reasoning_effort"], "low")
+        self.assertNotIn("reasoning_effort", json.loads(fetch.requests[1].data))
+
     def test_list_models(self):
         fetch = FakeFetch({"data": [{"id": "b-model"}, {"id": "a-model"}]})
         engine = translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, fetch)

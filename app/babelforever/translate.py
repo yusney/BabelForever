@@ -95,8 +95,10 @@ def _loads(raw: bytes):
 class ApiEngine:
     """OpenAI-compatible chat completions (Groq, Gemini...)."""
 
-    def __init__(self, base_url: str, model: str, key: str, timeout: float, fetch: Fetch = default_fetch):
+    def __init__(self, base_url: str, model: str, key: str, timeout: float, fetch: Fetch = default_fetch,
+                 reasoning_effort: str = ""):
         self.base_url, self.model, self._key, self.timeout, self.fetch = base_url.rstrip("/"), model, key, timeout, fetch
+        self.reasoning_effort = reasoning_effort
 
     def __repr__(self):
         return f"ApiEngine(base_url={self.base_url!r}, model={self.model!r})"
@@ -131,6 +133,8 @@ class ApiEngine:
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
         }
+        if self.reasoning_effort:
+            body["reasoning_effort"] = self.reasoning_effort
         try:
             request = urllib.request.Request(
                 f"{self.base_url}/chat/completions",
@@ -236,7 +240,8 @@ class Translator:
 
 
 def build_engine(cfg) -> ApiEngine:
-    return ApiEngine(cfg.api.base_url, cfg.api.model, cfg.api.key, cfg.timeout)
+    return ApiEngine(cfg.api.base_url, cfg.api.model, cfg.api.key, cfg.timeout,
+                     reasoning_effort=cfg.api.reasoning_effort)
 
 
 def build_translator(cfg) -> Translator:
