@@ -52,6 +52,11 @@ class ConfigTest(unittest.TestCase):
     def test_template_lists_the_reserve_models(self):
         self.assertIn("fallback_models", config.TEMPLATE)
 
+    def test_file_saved_with_bom_by_notepad_loads(self):
+        # Verifier F8: Windows Notepad may save "UTF-8" with a BOM.
+        path = self.write(f'\ufeff[api]\nkey = "{SECRET}"\n')
+        self.assertEqual(config.load(path, env={}).api.key, SECRET)
+
     def test_env_key_overrides_file(self):
         path = self.write('[api]\nkey = "from-file"\n')
         cfg = config.load(path, env={"BABELFOREVER_API_KEY": SECRET})

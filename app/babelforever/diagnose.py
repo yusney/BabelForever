@@ -38,10 +38,17 @@ def check_python(version=sys.version_info) -> Check:
     return Check("Python", False, f"{text}: hace falta 3.11 o más nuevo.")
 
 
-def check_module(module: str, name: str, package: str) -> Check:
+PIP_NAMES = {"python3-pil": "pillow"}
+
+
+def check_module(module: str, name: str, package: str, system: str = sys.platform) -> Check:
     try:
         importlib.import_module(module)
     except ImportError:
+        if system == "win32":
+            if module == "tkinter":
+                return Check(name, False, "falta. Reinstala Python marcando la opción «tcl/tk and IDLE».")
+            return Check(name, False, f"falta. Instálalo con: py -m pip install {PIP_NAMES.get(package, package)}")
         return Check(name, False, f"falta. Instálalo con: sudo apt install {package}")
     return Check(name, True, "instalado")
 
@@ -59,6 +66,14 @@ def check_tools(which=shutil.which) -> Check:
         return Check("Teclas y portapapeles", False,
                      f"faltan {', '.join(missing)}. Instálalos con: sudo apt install {' '.join(missing)}")
     return Check("Teclas y portapapeles", True, ", ".join(TOOLS))
+
+
+def system_checks(system: str = sys.platform, env=os.environ, which=shutil.which) -> list[Check]:
+    """Desktop session and key/clipboard tools: X11 with xdotool and xclip on Linux, built-in on Windows."""
+    if system == "win32":
+        return [Check("Sistema", True, "Windows"),
+                Check("Teclas y portapapeles", True, "incluidos en Windows")]
+    return [check_session(env), check_tools(which)]
 
 
 def check_config(path: Path, env=os.environ) -> Check:
@@ -102,14 +117,16 @@ def check_game(origin_fn) -> Check:
 _VERSION_RE = re.compile(r"^## Version:\s*(\S+)", re.MULTILINE)
 
 
-def check_addon(record: Path) -> Check:
+def check_addon(record: Path, system: str = sys.platform) -> Check:
     name = "Addon en el juego"
+    installer = "instalar.ps1" if system == "win32" else "./instalar.sh"
     if not record.exists():
-        return Check(name, False, "no sé dónde está el juego. Ejecuta ./instalar.sh (o ./instalar.sh --juego <carpeta>).")
-    game = Path(record.read_text(encoding="utf-8").strip())
+        return Check(name, False, f"no sé dónde está el juego. Ejecuta {installer} "
+                                  f"(o {installer} {'-Juego' if system == 'win32' else '--juego'} <carpeta>).")
+    game = Path(record.read_text(encoding="utf-8-sig").strip())
     toc = game / "Interface" / "AddOns" / "BabelForever" / "BabelForever.toc"
     if not toc.exists():
-        return Check(name, False, f"no está en {toc.parent}. Ejecuta ./instalar.sh otra vez.")
+        return Check(name, False, f"no está en {toc.parent}. Ejecuta {installer} otra vez.")
     match = _VERSION_RE.search(toc.read_text(encoding="utf-8", errors="replace"))
     return Check(name, True, f"versión {match.group(1) if match else 'desconocida'} en {toc.parent}")
 
@@ -136,7 +153,7 @@ def report(checks: list[Check]) -> tuple[list[str], int]:
 
 def run() -> int:
     checks = [check_python(), check_module("PIL", "Pillow", "python3-pil"),
-              check_module("tkinter", "Tkinter", "python3-tk"), check_session(), check_tools()]
+              check_module("tkinter", "Tkinter", "python3-tk"), *system_checks()]
     path = config.default_path()
     checks.append(check_config(path))
     try:

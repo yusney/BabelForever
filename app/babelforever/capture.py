@@ -95,15 +95,11 @@ def format_line(msg: protocol.Message) -> str:
 def game_window_origin() -> tuple[int, int]:
     """Screen position of the game window's client area."""
     if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-        user32 = ctypes.windll.user32
-        hwnd = user32.FindWindowW(None, "World of Warcraft")
+        from .platform import windows
+        hwnd = windows.find_game_window()
         if not hwnd:
             raise GameWindowNotFound
-        pt = wintypes.POINT(0, 0)
-        user32.ClientToScreen(hwnd, ctypes.byref(pt))
-        return pt.x, pt.y
+        return windows.client_origin(hwnd)
     found = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "^World of Warcraft$"],
                            capture_output=True, text=True).stdout.split()
     if not found:
