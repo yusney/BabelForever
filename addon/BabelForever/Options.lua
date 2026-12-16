@@ -203,15 +203,21 @@ function Options.Open()
   if not (id and pcall(Settings.OpenToCategory, id)) then pcall(Settings.OpenToCategory, category) end
 end
 
--- Bar button after Frases.
+-- Gear icon on the bar, after Frases.
 local button = CreateFrame("Button", nil, ns.Bar)
-button:SetSize(ns.BAR_SLOT - 2, 18)
+button.optionsButton = true
+button:SetSize(18, 18)
 button:SetPoint("LEFT", ns.Bar, "LEFT", (ns.BAR_NEXT_SLOT + 1) * ns.BAR_SLOT, 0)
-button:SetNormalFontObject("GameFontNormalSmall")
-button:SetText("|cffffd100Opciones|r")
 local background = button:CreateTexture(nil, "BACKGROUND")
 background:SetAllPoints()
 background:SetColorTexture(0, 0, 0, 0.5)
+local gear = button:CreateTexture(nil, "ARTWORK")
+gear:SetPoint("CENTER")
+gear:SetSize(16, 16)
+gear:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+highlight:SetAllPoints()
+highlight:SetColorTexture(1, 1, 1, 0.15)
 button:SetScript("OnClick", Options.Open)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_TOP")

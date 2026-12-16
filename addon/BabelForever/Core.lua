@@ -101,6 +101,6 @@ SlashCmdList["BABELFOREVER"] = function(input)
   else
     ns.Print("Comandos: /en <texto> (responde en inglés; también /pt, /fr, /de, /ru, /it, /es), /babel confirmar (confirmar antes de enviar), "
       .. "/babel recv (abre el receptor 10 s), /babel debug (activa o desactiva la depuración). "
-      .. "El idioma y las frases se configuran en Opciones > AddOns > BabelForever (o con el botón Opciones de la barra).")
+      .. "El idioma y las frases se configuran en Opciones > AddOns > BabelForever (o con el engranaje de la barra).")
   end
 end
