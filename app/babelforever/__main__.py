@@ -14,7 +14,7 @@ NO_KEY_NOTICE = ("Sin clave de API no se puede traducir. Ejecuta 'python3 -m bab
 
 def _translator(cfg):
     tr = translate.build_translator(cfg)
-    names = [f"Groq ({cfg.api.model})"]
+    names = [f"Groq ({', '.join(name for name, _ in tr.engines)})"]
     notice = None if cfg.api.key else NO_KEY_NOTICE
     return tr, names, notice
 

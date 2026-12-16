@@ -7,7 +7,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "app"))
 
-from babelforever import translate  # noqa: E402
+from babelforever import config, translate  # noqa: E402
 
 SECRET = "gsk_test_SECRET_value_123"
 
@@ -274,3 +274,83 @@ class CacheLinksTest(unittest.TestCase):
         tr = translate.Translator([("api", Spy())], "es", translate.RateLimiter(100), their_lang="en")
         tr.translate_reply("ty tank")
         self.assertEqual(seen, ["ty tank"])
+
+
+class ReserveModelsTest(unittest.TestCase):
+    """Free Groq accounts get 100 requests a day per model: use the reserve models when one runs out."""
+
+    def setUp(self):
+        self.clock = FakeClock()
+
+    def make(self, *engines):
+        limiter = translate.RateLimiter(100, clock=self.clock.time, sleep=self.clock.sleep)
+        return translate.Translator([(f"e{i}", e) for i, e in enumerate(engines)], "es", limiter, clock=self.clock.time)
+
+    def exhausted(self, retry_after=3600.0):
+        engine = StubEngine()
+        engine.translate = lambda text, target: (engine.calls.append(text),
+                                                 (_ for _ in ()).throw(translate.EngineError("HTTP 429", retry_after)))[1]
+        return engine
+
+    def test_exhausted_model_is_skipped_until_its_limit_resets(self):
+        first, second = self.exhausted(retry_after=600), StubEngine(translate.Result("hola", "en"))
+        tr = self.make(first, second)
+        self.assertEqual(tr.translate("hi").engine, "e1")
+        self.assertEqual(tr.translate("hello").engine, "e1")
+        self.assertEqual(len(first.calls), 1)  # not asked again while exhausted
+        self.clock.now += 601
+        tr.translate("hey")
+        self.assertEqual(len(first.calls), 2)  # asked again once the limit resets
+
+    def fetch_429(self, headers_text):
+        import email.message
+        import urllib.error
+        import urllib.request
+        headers = email.message.Message()
+        for name, value in headers_text.items():
+            headers[name] = value
+        error = urllib.error.HTTPError("https://api.example", 429, "Too Many Requests", headers, None)
+        original = urllib.request.urlopen
+        urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(error)
+        try:
+            with self.assertRaises(translate.EngineError) as ctx:
+                translate.default_fetch(urllib.request.Request("https://api.example"), 5)
+        finally:
+            urllib.request.urlopen = original
+        return ctx.exception
+
+    def test_429_without_retry_after_rests_a_minute(self):
+        self.assertEqual(self.fetch_429({}).retry_after, translate.DEFAULT_COOLDOWN)
+        self.assertEqual(translate.DEFAULT_COOLDOWN, 60.0)
+
+    def test_other_errors_do_not_skip_the_model(self):
+        first, second = StubEngine(error="tiempo agotado"), StubEngine(translate.Result("hola", "en"))
+        tr = self.make(first, second)
+        tr.translate("hi")
+        tr.translate("hello")
+        self.assertEqual(len(first.calls), 2)
+
+    def test_all_models_exhausted_says_so(self):
+        tr = self.make(self.exhausted(), self.exhausted())
+        with self.assertRaises(translate.TranslationFailed):
+            tr.translate("hi")
+        with self.assertRaises(translate.TranslationFailed) as ctx:
+            tr.translate("hello")
+        self.assertIn("límite", str(ctx.exception))
+
+    def test_build_translator_uses_the_main_model_then_the_reserves(self):
+        cfg = config.Config(api=config.ApiSettings(key=SECRET))
+        engines = [engine for _, engine in translate.build_translator(cfg).engines]
+        self.assertEqual([e.model for e in engines],
+                         ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"])
+        self.assertEqual([e.reasoning_effort for e in engines], ["low", "low", "none"])
+
+    def test_reserve_equal_to_main_model_is_not_repeated(self):
+        cfg = config.Config(api=config.ApiSettings(model="qwen/qwen3.8-27b", key=SECRET))
+        models = [engine.model for _, engine in translate.build_translator(cfg).engines]
+        self.assertEqual(models, ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"])
+
+    def test_http_429_carries_retry_after(self):
+        error = self.fetch_429({"retry-after": "42"})
+        self.assertEqual(str(error), "HTTP 429")
+        self.assertEqual(error.retry_after, 42.0)

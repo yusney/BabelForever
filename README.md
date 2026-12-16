@@ -86,11 +86,12 @@ Empieza siempre por `babelforever diagnostico`. Además:
 | `/en` no responde | Reinicia el juego (con `/reload` a veces no se cargan los archivos nuevos del addon). |
 | «Wayland no está admitido» | En la pantalla de inicio de sesión, elige la sesión **Xorg** o **X11**. |
 | Error de la API (HTTP 401) | La clave está mal copiada. Vuelve a pegarla en `config.toml`. |
-| Error de la API (HTTP 429) | Llegaste al límite gratuito por minuto. Espera un momento o desactiva **Banda** en la barra. |
+| Error de la API (HTTP 429) o «límite de uso alcanzado» | Llegaste al límite gratuito de Groq. El programa ya usa dos modelos de reserva cuando el principal se agota (unas 300 traducciones al día en total); si se agotan todos, espera un rato o desactiva **Banda** en la barra. |
 
 ## Privacidad
 
 - Tu clave de Groq solo se guarda en `~/.config/babelforever/config.toml`, un archivo que solo tú puedes leer. El programa nunca la muestra.
+- La cuenta gratis de Groq permite unas 100 traducciones al día por modelo. BabelForever usa `gpt-oss-20b` y, cuando se agota, `gpt-oss-120b` y `qwen3.8-27b` (se cambian en `fallback_models` dentro de `config.toml`).
 - A Groq solo se envía el texto que hay que traducir. Los mensajes en español no se envían.
 
 ## Límites conocidos

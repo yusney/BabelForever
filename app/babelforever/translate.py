@@ -41,7 +41,14 @@ _SLANG_RE = re.compile(r"\b(" + "|".join(_SLANG) + r")\b", re.IGNORECASE)
 
 
 class EngineError(Exception):
-    """An engine could not translate. Messages never include the API key."""
+    """An engine could not translate. Messages never include the API key.
+
+    retry_after (seconds) is set on HTTP 429: the model's rate limit was reached.
+    """
+
+    def __init__(self, message: str = "", retry_after: float | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class TranslationFailed(Exception):
@@ -71,12 +78,22 @@ class Engine(Protocol):
 Fetch = Callable[[urllib.request.Request, float], bytes]
 
 
+DEFAULT_COOLDOWN = 60.0  # seconds a rate-limited model is skipped when the API does not say how long
+
+
 def default_fetch(request: urllib.request.Request, timeout: float) -> bytes:
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
-        raise EngineError(f"HTTP {exc.code}") from None
+        retry_after = None
+        if exc.code == 429:
+            try:
+                retry_after = float(exc.headers.get("retry-after", ""))
+            except (TypeError, ValueError, AttributeError):
+                retry_after = None
+            retry_after = retry_after if retry_after is not None else DEFAULT_COOLDOWN
+        raise EngineError(f"HTTP {exc.code}", retry_after) from None
     except (OSError, http.client.HTTPException, ValueError) as exc:
         # URLError, timeouts, SSL errors, IncompleteRead, InvalidURL... never escape as raw exceptions.
         reason = getattr(exc, "reason", exc)
@@ -205,8 +222,10 @@ def expand_slang(text: str) -> str:
 
 class Translator:
     def __init__(self, engines: list[tuple[str, Engine]], my_lang: str, limiter: RateLimiter, cache_size: int = 500,
-                 their_lang: str = "en"):
+                 their_lang: str = "en", clock=time.monotonic):
         self.engines, self.my_lang, self.their_lang, self.limiter = engines, my_lang, their_lang, limiter
+        self.clock = clock
+        self._resting: dict[str, float] = {}  # engine name -> when its rate limit resets
         self.cache_size = cache_size
         # (target, text with link placeholders) -> Translation whose text still has the placeholders,
         # so a hit restores the links of the message being translated, not those of the cached one.
@@ -232,10 +251,15 @@ class Translator:
             return Translation(text, translated, hit.source, hit.engine, hit.already_own, cached=True)
         errors = []
         for name, engine in self.engines:
+            if self._resting.get(name, 0.0) > self.clock():
+                errors.append(f"{name}: límite de uso alcanzado")
+                continue
             self.limiter.acquire()
             try:
                 result = engine.translate(prepared, target)
             except EngineError as exc:
+                if exc.retry_after is not None:  # rate limited: skip this model until it resets
+                    self._resting[name] = self.clock() + (exc.retry_after or DEFAULT_COOLDOWN)
                 errors.append(f"{name}: {exc}")
                 continue
             except Exception:  # noqa: BLE001 - an engine bug must not stop the others; no details (may hold URLs)
@@ -251,12 +275,20 @@ class Translator:
         raise TranslationFailed("; ".join(errors) or "no hay motores configurados")
 
 
-def build_engine(cfg) -> ApiEngine:
-    return ApiEngine(cfg.api.base_url, cfg.api.model, cfg.api.key, cfg.timeout,
-                     reasoning_effort=cfg.api.reasoning_effort)
+def reasoning_effort_for(model: str, configured: str) -> str:
+    """Qwen models only accept "none" or "default"; "none" is also their fastest for chat."""
+    return "none" if model.startswith("qwen/") else configured
+
+
+def build_engine(cfg, model: str | None = None) -> ApiEngine:
+    model = model or cfg.api.model
+    return ApiEngine(cfg.api.base_url, model, cfg.api.key, cfg.timeout,
+                     reasoning_effort=reasoning_effort_for(model, cfg.api.reasoning_effort))
 
 
 def build_translator(cfg) -> Translator:
-    """A single engine: the OpenAI-compatible API (Groq). Without a key it reports "sin clave de API"."""
-    return Translator([("api", build_engine(cfg))], cfg.my_lang, RateLimiter(cfg.requests_per_minute),
-                      their_lang=cfg.their_lang)
+    """The OpenAI-compatible API (Groq): the main model, then the reserve models when one hits its limit.
+    Without a key it reports "sin clave de API"."""
+    models = [cfg.api.model] + [m for m in cfg.api.fallback_models if m != cfg.api.model]
+    engines = [(model.split("/")[-1], build_engine(cfg, model)) for model in dict.fromkeys(models)]
+    return Translator(engines, cfg.my_lang, RateLimiter(cfg.requests_per_minute), their_lang=cfg.their_lang)

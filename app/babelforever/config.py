@@ -29,6 +29,9 @@ base_url = "https://api.groq.com/openai/v1"
 model = "openai/gpt-oss-20b"
 # Razonamiento del modelo: "low" es más barato y igual de rápido para traducir chat.
 reasoning_effort = "low"
+# Modelos de reserva: se usan cuando el principal llega a su límite diario
+# (en la cuenta gratis de Groq, 100 traducciones al día por modelo). Pon [] para no usarlos.
+fallback_models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
 # Pega tu clave entre las comillas (o usa la variable BABELFOREVER_API_KEY).
 key = ""
 """
@@ -43,6 +46,8 @@ class ApiSettings:
     base_url: str = "https://api.groq.com/openai/v1"
     model: str = "openai/gpt-oss-20b"
     reasoning_effort: str = "low"
+    # Used in order when the main model hits its daily limit (free Groq accounts: 100 requests a day per model).
+    fallback_models: tuple[str, ...] = ("openai/gpt-oss-120b", "qwen/qwen3.8-27b")
     key: str = field(default="", repr=False)
 
 
@@ -79,6 +84,12 @@ def load(path: Path | None = None, env=os.environ) -> Config:
         raise ConfigError(f"Hay un valor con formato incorrecto en {path} (números, listas o la sección [api]).") from None
 
 
+def _models(value) -> tuple[str, ...]:
+    if not isinstance(value, (list, tuple)) or not all(isinstance(m, str) for m in value):
+        raise TypeError("fallback_models")
+    return tuple(m.strip() for m in value if m.strip())
+
+
 def _build(data: dict, env) -> Config:
     api_data = data.get("api", {})
     if not isinstance(api_data, dict):
@@ -88,6 +99,7 @@ def _build(data: dict, env) -> Config:
         base_url=str(api_data.get("base_url", defaults.base_url)).rstrip("/"),
         model=str(api_data.get("model", defaults.model)),
         reasoning_effort=str(api_data.get("reasoning_effort", defaults.reasoning_effort)),
+        fallback_models=_models(api_data.get("fallback_models", defaults.fallback_models)),
         key=_key(env.get(ENV_KEY) or api_data.get("key", "")),
     )
     return Config(

@@ -40,6 +40,18 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(cfg.api.model, "m1")
         self.assertEqual(cfg.api.key, SECRET)
 
+    def test_reserve_models_default_and_override(self):
+        self.assertEqual(config.load(self.dir / "nope.toml", env={}).api.fallback_models,
+                         ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"))
+        path = self.write('[api]\nfallback_models = []\n')
+        self.assertEqual(config.load(path, env={}).api.fallback_models, ())
+        path = self.write('[api]\nfallback_models = "openai/gpt-oss-120b"\n')
+        with self.assertRaises(config.ConfigError):
+            config.load(path, env={})
+
+    def test_template_lists_the_reserve_models(self):
+        self.assertIn("fallback_models", config.TEMPLATE)
+
     def test_env_key_overrides_file(self):
         path = self.write('[api]\nkey = "from-file"\n')
         cfg = config.load(path, env={"BABELFOREVER_API_KEY": SECRET})
