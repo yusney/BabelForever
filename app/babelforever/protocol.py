@@ -4,6 +4,7 @@ Frame: u16be(len(payload)) + payload + u16be(crc16(payload)), packed MSB first i
 Message payload: "BF1|MSG|<seq>|<chatType>|<sender>|<text>" (UTF-8, text may contain "|").
 Receiver ready: "BF1|RDY|<n>" (pixels). Nothing to show for a message: "BF1|DONE|<id>" (paste).
 Player reply: "BF1|REPLY|<id>|<chatType>|<target or ->|<text>" (pixels) → "BF1|SEND|<id>|<text>" (paste).
+Messages to show in a language other than my_lang: "BF1|MSG-en|..." (the addon's Idioma window).
 Replies in another language name it in the kind: "BF1|REPLY-pt|..." (/pt, /fr, /de, /ru, /it, /es).
 """
 from __future__ import annotations
@@ -13,7 +14,8 @@ from dataclasses import dataclass
 
 COLS = 64
 MAX_SEQ = 65535
-_MSG_RE = re.compile(r"^BF1\|MSG\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$", re.DOTALL)
+MSG_LANGUAGES = ("en", "pt", "fr", "de", "ru", "it")
+_MSG_RE = re.compile(r"^BF1\|MSG(?:-(" + "|".join(MSG_LANGUAGES) + r"))?\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$", re.DOTALL)
 _RDY_RE = re.compile(r"^BF1\|RDY\|(\d+)$")
 REPLY_LANGUAGES = ("pt", "fr", "de", "ru", "it", "es")
 _REPLY_RE = re.compile(r"^BF1\|REPLY(?:-(" + "|".join(REPLY_LANGUAGES) + r"))?\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$",
@@ -39,6 +41,7 @@ class Message:
     chat_type: str
     sender: str
     text: str
+    lang: str | None = None  # language chosen in the addon's Idioma window; None = my_lang
 
 
 @dataclass(frozen=True)
@@ -106,16 +109,17 @@ def decode_cells(cells: list[int]) -> tuple[bytes | None, str]:
     return payload, "ok"
 
 
-def build_msg_payload(seq: int, chat_type: str, sender: str, text: str) -> str:
-    return f"BF1|MSG|{seq}|{chat_type}|{sender}|{text}"
+def build_msg_payload(seq: int, chat_type: str, sender: str, text: str, lang: str | None = None) -> str:
+    kind = f"MSG-{lang}" if lang else "MSG"
+    return f"BF1|{kind}|{seq}|{chat_type}|{sender}|{text}"
 
 
 def parse_message(payload: str) -> Message | None:
     match = _MSG_RE.match(payload)
     if not match:
         return None
-    seq, chat_type, sender, text = match.groups()
-    return Message(int(seq), chat_type, sender, text)
+    lang, seq, chat_type, sender, text = match.groups()
+    return Message(int(seq), chat_type, sender, text, lang)
 
 
 def parse_frame(payload: str) -> Message | Ready | Reply | None:

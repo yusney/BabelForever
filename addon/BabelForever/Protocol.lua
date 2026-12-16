@@ -72,8 +72,9 @@ function Protocol.BuildCells(payload)
   return cells
 end
 
-function Protocol.BuildMsgPayload(seq, chatType, sender, text)
-  return "BF1|MSG|" .. seq .. "|" .. chatType .. "|" .. sender .. "|" .. text
+-- lang: nil for Spanish (plain MSG), or the language chosen in the Idioma window -> "BF1|MSG-en|...".
+function Protocol.BuildMsgPayload(seq, chatType, sender, text, lang)
+  return "BF1|" .. (lang and "MSG-" .. lang or "MSG") .. "|" .. seq .. "|" .. chatType .. "|" .. sender .. "|" .. text
 end
 
 -- Parses text pasted into the receiver. The EditBox doubles every pasted "|", so undo that first.

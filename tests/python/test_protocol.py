@@ -55,7 +55,8 @@ class MessageTest(unittest.TestCase):
         for case in VECTORS["messages"]:
             with self.subTest(case["payload"]):
                 m = case["fields"]
-                self.assertEqual(protocol.build_msg_payload(m["seq"], m["chatType"], m["sender"], m["text"]),
+                self.assertEqual(protocol.build_msg_payload(m["seq"], m["chatType"], m["sender"], m["text"],
+                                                            m.get("lang")),
                                  case["payload"])
 
     def test_parse_message(self):
@@ -63,8 +64,8 @@ class MessageTest(unittest.TestCase):
             with self.subTest(case["payload"]):
                 msg = protocol.parse_message(case["payload"])
                 m = case["fields"]
-                self.assertEqual((msg.seq, msg.chat_type, msg.sender, msg.text),
-                                 (m["seq"], m["chatType"], m["sender"], m["text"]))
+                self.assertEqual((msg.seq, msg.chat_type, msg.sender, msg.text, msg.lang),
+                                 (m["seq"], m["chatType"], m["sender"], m["text"], m.get("lang")))
 
     def test_parse_message_rejects_malformed(self):
         for text in VECTORS["malformed"]:

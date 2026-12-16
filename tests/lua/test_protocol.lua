@@ -40,7 +40,7 @@ check("data after calibration", { unpack(cells, P.COLS + 1) }, V.frames[1].cells
 
 for _, case in ipairs(V.messages) do
   local f = case.fields
-  check("build " .. case.payload, P.BuildMsgPayload(f.seq, f.chatType, f.sender, f.text), case.payload)
+  check("build " .. case.payload, P.BuildMsgPayload(f.seq, f.chatType, f.sender, f.text, f.lang), case.payload)
 end
 
 for _, case in ipairs(V.paste) do

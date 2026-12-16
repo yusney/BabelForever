@@ -28,7 +28,8 @@ def process(msg: protocol.Message | protocol.Reply, translator, captured_at: flo
         if isinstance(msg, protocol.Reply):
             result, error = translator.translate_reply(msg.text, msg.lang), None
         else:
-            result, error = translator.translate(msg.text), None
+            target = (msg.lang,) if msg.lang else ()
+            result, error = translator.translate(msg.text, *target), None
     except translate.TranslationFailed as exc:
         result, error = None, str(exc)
     except Exception:  # noqa: BLE001 - keep the translate thread alive whatever happens

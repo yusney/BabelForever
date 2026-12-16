@@ -49,13 +49,14 @@ local function NewGame()
       Hide = function(s) s.shown = false end,
       IsShown = function(s) return s.shown end,
       CreateTexture = function() return setmetatable({}, { __index = function() return noop end }) end,
+      CreateFontString = function() return setmetatable({}, { __index = function() return noop end }) end,
     }
     setmetatable(f, { __index = function(_, k) return methods[k] or noop end })
     g.frames[#g.frames + 1] = f
     return f
   end
   g.ns = {}
-  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases" }) do
+  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases", "Language" }) do
     assert(loadfile("addon/BabelForever/" .. name .. ".lua"))("BabelForever", g.ns)
   end
   local enqueue = g.ns.Pixels.Enqueue
@@ -67,6 +68,7 @@ local function NewGame()
     if f.scripts.OnEnterPressed then g.box = f end
     if f.scripts.OnUpdate then g.block = f end
     if f.scripts.OnEvent and not g.events then g.events = f end -- Core's frame is created first
+    if rawget(f, "languageWindow") then g.language = f end
   end
   function g.advance(seconds)
     for _ = 1, math.floor(seconds / 0.05 + 0.5) do
@@ -365,6 +367,34 @@ do -- quick phrases (S10)
   local count = 0
   for _, f in ipairs(g.frames) do if rawget(f, "phrase") then count = count + 1 end end
   check("phrases: 19 phrases", count, 19)
+end
+
+do -- Language window (S1-S4): choose the language messages are shown in
+  local g = NewGame()
+  g.whisper("hello there", "Bob")
+  check("lang default: plain MSG", g.painted[#g.painted], "BF1|MSG|1|WHISPER|Bob|hello there")
+  g.whisper("hola, ¿qué tal?", "Bob")
+  check("lang default: Spanish skipped", #g.painted, 1)
+  check("lang: bar button", g.exact("Idioma") ~= nil, true)
+  g.click("Idioma")
+  check("lang: window opens", g.language.shown, true)
+  g.click("Inglés")
+  check("lang en: saved", _G.BabelForeverDB.lang, "en")
+  check("lang en: told", g.printed("Los mensajes se mostrarán en inglés."), true)
+  g.whisper("hola, ¿qué tal?", "Bob")
+  check("lang en: Spanish now translated", g.painted[#g.painted], "BF1|MSG-en|2|WHISPER|Bob|hola, ¿qué tal?")
+  g.slash("BABELFOREVER", "idioma")
+  check("lang: /babel idioma toggles", g.language.shown, false)
+  g.slash("BABELFOREVER", "idioma")
+  g.click("Español")
+  check("lang es: saved", _G.BabelForeverDB.lang, "es")
+  g.whisper("hola otra vez, ¿vienes?", "Bob")
+  check("lang es: Spanish skipped again", #g.painted, 2)
+  for _, name in ipairs({ "Portugués", "Francés", "Alemán", "Ruso", "Italiano" }) do
+    check("lang: option " .. name, g.exact(name) ~= nil, true)
+  end
+  g.slash("BABELFOREVER", "")
+  check("lang: help mentions /babel idioma", g.printed("/babel idioma"), true)
 end
 
 print(string.format("%d/%d receiver checks passed", total - failures, total))

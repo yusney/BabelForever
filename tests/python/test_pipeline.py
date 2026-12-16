@@ -66,6 +66,20 @@ class ReadinessTest(unittest.TestCase):
         self.assertFalse(pipeline.is_ready(True, ready_seen_at=10.0, now=10.3))   # stale
 
 
+class MessageLanguageTest(unittest.TestCase):
+    def test_message_is_shown_in_the_language_chosen_in_the_game(self):
+        calls = []
+
+        class Spy:
+            def translate(self, text, target=None):
+                calls.append((text, target))
+                return translate.Translation(text, "hello all", "es", "api")
+
+        pipeline.process(protocol.Message(7, "PARTY", "Kara", "hola a todos", "en"), Spy(), 0.0, clock=lambda: 0.1)
+        pipeline.process(protocol.Message(8, "PARTY", "Kara", "hi all"), Spy(), 0.0, clock=lambda: 0.1)
+        self.assertEqual(calls, [("hola a todos", "en"), ("hi all", None)])
+
+
 class ReplyProcessTest(unittest.TestCase):
     def test_reply_is_translated_into_their_language(self):
         calls = []

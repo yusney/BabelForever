@@ -502,6 +502,16 @@
         "sender": "Don Duque",
         "text": "a|b||c"
       }
+    },
+    {
+      "payload": "BF1|MSG-en|7|PARTY|Kara|hola a todos",
+      "fields": {
+        "seq": 7,
+        "chatType": "PARTY",
+        "sender": "Kara",
+        "text": "hola a todos",
+        "lang": "en"
+      }
     }
   ],
   "paste": [
@@ -531,7 +541,9 @@
     "BF1|RDY|",
     "BF1|SEND|x|hi",
     "BF1|SEND|3|",
-    "BF1|REPLY|1|WHISPER|Kara"
+    "BF1|REPLY|1|WHISPER|Kara",
+    "BF1|MSG-xx|1|WHISPER|Kara|hola",
+    "BF1|MSG-es|1|WHISPER|Kara|hola"
   ],
   "seq": [
     {

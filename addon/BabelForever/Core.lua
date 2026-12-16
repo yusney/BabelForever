@@ -65,12 +65,13 @@ local function OnChat(info, text, sender)
   -- Own group/raid messages (e.g. an /en reply) come back as events. A whisper to yourself is kept for testing.
   if info.channel ~= "WHISPER" and short == UnitName("player") then return end
   if not ns.Settings().channels[info.channel] then return end
-  if ns.Protocol.LooksSpanish(text) then
+  local lang = ns.Language.FrameCode()
+  if not lang and ns.Protocol.LooksSpanish(text) then
     ns.Debug("Ya está en español, no se traduce.")
     return
   end
   local id = ns.NextId()
-  ns.Pixels.Enqueue(ns.Protocol.BuildMsgPayload(id, info.chatType, short, text))
+  ns.Pixels.Enqueue(ns.Protocol.BuildMsgPayload(id, info.chatType, short, text, lang))
   ns.Receiver.Expect(id)
 end
 
@@ -92,11 +93,13 @@ SlashCmdList["BABELFOREVER"] = function(input)
     if not settings.confirm then ns.Reply.ClearAwaiting() end
     ns.Print(settings.confirm and "Confirmación activada: verás cada respuesta traducida y la envías con /si."
       or "Confirmación desactivada: las respuestas se envían en cuanto se traducen.")
+  elseif command == "idioma" then
+    ns.Language.Toggle()
   elseif command == "debug" then
     ns.debug = not ns.debug
     ns.Print("Modo de depuración " .. (ns.debug and "activado." or "desactivado."))
   else
     ns.Print("Comandos: /en <texto> (responde en inglés; también /pt, /fr, /de, /ru, /it, /es), /babel confirmar (confirmar antes de enviar), "
-      .. "/babel recv (abre el receptor 10 s), /babel debug (activa o desactiva la depuración).")
+      .. "/babel idioma (elige en qué idioma ves los mensajes), /babel recv (abre el receptor 10 s), /babel debug (activa o desactiva la depuración).")
   end
 end

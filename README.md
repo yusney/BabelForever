@@ -110,6 +110,7 @@ Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar
 | --- | --- |
 | **Susurros**, **Grupo**, **Banda** | Activa (verde) o desactiva (gris) la traducción de ese canal. |
 | **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic se envían en inglés al grupo o a la banda al momento (ya vienen traducidas). |
+| **Idioma** | Abre una ventana para elegir en qué idioma ves los mensajes de los demás: español, inglés, portugués, francés, alemán, ruso o italiano. Sirve si otra persona usa tu computadora. También se abre con `/babel idioma`. |
 
 ## Opciones del instalador de Linux
 
