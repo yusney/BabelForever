@@ -15,6 +15,7 @@ local LANGUAGES = {
   { command = "de", name = "alemán", lang = "de" },
   { command = "ru", name = "ruso", lang = "ru" },
   { command = "it", name = "italiano", lang = "it" },
+  { command = "es", name = "español", lang = "es" },
 }
 
 local function Usage(language)

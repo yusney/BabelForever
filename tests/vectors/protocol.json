@@ -597,6 +597,14 @@
       "lang": "ru",
       "text": "pull en 5",
       "payload": "BF1|REPLY-ru|6|RAID|-|pull en 5"
+    },
+    {
+      "id": 7,
+      "chatType": "WHISPER",
+      "target": "Kara",
+      "lang": "es",
+      "text": "thanks, coming",
+      "payload": "BF1|REPLY-es|7|WHISPER|Kara|thanks, coming"
     }
   ],
   "send": [

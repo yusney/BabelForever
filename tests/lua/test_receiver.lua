@@ -204,6 +204,9 @@ do -- /pt, /fr, /de, /ru, /it reply like /en, in their language (extra reply lan
   g.slash("BABELFOREVERIT", "gracias")
   check("it: REPLY-it to last whisper", g.painted[#g.painted], "BF1|REPLY-it|5|WHISPER|Joao|gracias")
   check("pt: slash command registered", _G.SLASH_BABELFOREVERPT1, "/pt")
+  g.slash("BABELFOREVERES", "p thanks, coming")
+  check("es p: party REPLY-es", g.painted[#g.painted], "BF1|REPLY-es|6|PARTY|-|thanks, coming")
+  check("es: slash command registered", _G.SLASH_BABELFOREVERES1, "/es")
   check("it: slash command registered", _G.SLASH_BABELFOREVERIT1, "/it")
   local count = #g.painted
   g.slash("BABELFOREVERPT", "")

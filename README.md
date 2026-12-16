@@ -98,6 +98,9 @@ Para responder en otro idioma, cambia `/en` por el comando de ese idioma. Funcio
 | Alemán | `/de` | `/de b pull en 5` |
 | Ruso | `/ru` | `/ru gracias` |
 | Italiano | `/it` | `/it gracias` |
+| Español | `/es` | `/es thanks, coming` |
+
+`/es` sirve si otra persona usa tu computadora y escribe en otro idioma: traduce su texto al español antes de enviarlo.
 
 Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar`. Cada respuesta te aparecerá primero en el chat y la envías con `/si`. Vuelve a escribir `/babel confirmar` para desactivarlo.
 

@@ -96,7 +96,7 @@ SlashCmdList["BABELFOREVER"] = function(input)
     ns.debug = not ns.debug
     ns.Print("Modo de depuración " .. (ns.debug and "activado." or "desactivado."))
   else
-    ns.Print("Comandos: /en <texto> (responde en inglés; también /pt, /fr, /de, /ru, /it), /babel confirmar (confirmar antes de enviar), "
+    ns.Print("Comandos: /en <texto> (responde en inglés; también /pt, /fr, /de, /ru, /it, /es), /babel confirmar (confirmar antes de enviar), "
       .. "/babel recv (abre el receptor 10 s), /babel debug (activa o desactiva la depuración).")
   end
 end

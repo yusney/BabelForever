@@ -287,9 +287,19 @@ class ReplyLanguageTest(unittest.TestCase):
         tr.translate_reply("vamos")
         self.assertEqual(seen, ["pt", "en"])
 
+    def test_reply_in_spanish_for_a_player_who_writes_another_language(self):
+        engine = StubEngine(lambda text: translate.Result("gracias, voy", "en"))
+        seen = []
+        original = engine.translate
+        engine.translate = lambda text, target: (seen.append(target), original(text, target))[1]
+        tr = translate.Translator([("api", engine)], "es", translate.RateLimiter(100), their_lang="en")
+        result = tr.translate_reply("thanks, coming", "es")
+        self.assertEqual((result.text, result.already_own), ("gracias, voy", False))
+        self.assertEqual(seen, ["es"])
+
     def test_prompt_names_each_reply_language(self):
         for code, name in (("pt", "Portuguese"), ("fr", "French"), ("de", "German"), ("ru", "Russian"),
-                           ("it", "Italian")):
+                           ("it", "Italian"), ("es", "Spanish")):
             fetch = FakeFetch(api_body('{"source": "es", "translation": "x"}'))
             translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, fetch).translate("hola", code)
             system = json.loads(fetch.requests[0].data)["messages"][0]["content"]

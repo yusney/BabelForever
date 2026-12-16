@@ -4,7 +4,7 @@ Frame: u16be(len(payload)) + payload + u16be(crc16(payload)), packed MSB first i
 Message payload: "BF1|MSG|<seq>|<chatType>|<sender>|<text>" (UTF-8, text may contain "|").
 Receiver ready: "BF1|RDY|<n>" (pixels). Nothing to show for a message: "BF1|DONE|<id>" (paste).
 Player reply: "BF1|REPLY|<id>|<chatType>|<target or ->|<text>" (pixels) → "BF1|SEND|<id>|<text>" (paste).
-Replies in another language name it in the kind: "BF1|REPLY-pt|..." (/pt, /fr, /de, /ru, /it).
+Replies in another language name it in the kind: "BF1|REPLY-pt|..." (/pt, /fr, /de, /ru, /it, /es).
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ COLS = 64
 MAX_SEQ = 65535
 _MSG_RE = re.compile(r"^BF1\|MSG\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$", re.DOTALL)
 _RDY_RE = re.compile(r"^BF1\|RDY\|(\d+)$")
-REPLY_LANGUAGES = ("pt", "fr", "de", "ru", "it")
+REPLY_LANGUAGES = ("pt", "fr", "de", "ru", "it", "es")
 _REPLY_RE = re.compile(r"^BF1\|REPLY(?:-(" + "|".join(REPLY_LANGUAGES) + r"))?\|(\d+)\|([^|]+)\|([^|]+)\|(.+)$",
                        re.DOTALL)
 
