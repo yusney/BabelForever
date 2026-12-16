@@ -10,7 +10,7 @@ Branch: feat/responder-es (local). Delivery: ask-on-risk. Runners: `nvim -l test
 - S6 "no no quiero mas comandos": no new slash commands; the bar button opens the page.
 
 ## Tasks
-- T1 S1-S6 addon Options.lua + Phrases.lua rebuild + Reply.Start reuse, tests, README — inline (no writer trigger) — pending
+- T1 S1-S6 addon Options.lua + Phrases.lua rebuild + Reply.Start reuse, tests, README — inline (no writer trigger) — done in feff51a; in-game acceptance pending
 
 ## Log
 - L1 2026-12-16 "tenener una seciron donde pueda personalizar los mensages quieira que se muestren tambien y tener atajos y se pengen en cha donde ete pararado  que se envie en el cha donde este parado"
@@ -18,3 +18,4 @@ Branch: feat/responder-es (local). Delivery: ask-on-risk. Runners: `nvim -l test
 - L3 "desle el meno ensima del cha que tine frase que pueda configuar las quiero que se muestre en una configuracion"
 - L4 "eso podemos ponerlo el el menu addon cuando marce el ado poder hacer todo eso investiga como se hace"
 - L5 Research: Interface 16001 addons call Settings.RegisterCanvasLayoutCategory + RegisterAddOnCategory + OpenToCategory; the canvas does not scroll (Spoken/UI/Layout.lua:3078), so the page must fit. InputBoxTemplate, UICheckButtonTemplate, UIPanelButtonTemplate used by many Forever addons. Active chat box via ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow (OpenMap, Questie).
+- L6 Done in feff51a: Options.lua (replaces Language.lua window; bar button Opciones), Phrases.Rebuild with hidden/myPhrases, Reply.Start shared with /en. Suites: receiver 124/124, protocol 67/67, Python OK, installer 29/29. Live: "gracias por el grupo, nos vemos" -> "Thanks for the group, see you later" (SAY). Unverified in game: page layout fits, SAY/YELL/CHANNEL sends from the translated (paste-triggered) path may be blocked by the client.
