@@ -276,6 +276,26 @@ class CacheLinksTest(unittest.TestCase):
         self.assertEqual(seen, ["ty tank"])
 
 
+class ReplyLanguageTest(unittest.TestCase):
+    def test_reply_goes_into_the_chosen_language(self):
+        engine = StubEngine(lambda text: translate.Result("vamos lá", "es"))
+        seen = []
+        original = engine.translate
+        engine.translate = lambda text, target: (seen.append(target), original(text, target))[1]
+        tr = translate.Translator([("api", engine)], "es", translate.RateLimiter(100), their_lang="en")
+        self.assertEqual(tr.translate_reply("vamos", "pt").text, "vamos lá")
+        tr.translate_reply("vamos")
+        self.assertEqual(seen, ["pt", "en"])
+
+    def test_prompt_names_each_reply_language(self):
+        for code, name in (("pt", "Portuguese"), ("fr", "French"), ("de", "German"), ("ru", "Russian"),
+                           ("it", "Italian")):
+            fetch = FakeFetch(api_body('{"source": "es", "translation": "x"}'))
+            translate.ApiEngine("https://api.example/v1", "m", SECRET, 5, fetch).translate("hola", code)
+            system = json.loads(fetch.requests[0].data)["messages"][0]["content"]
+            self.assertIn(f"into {name}.", system)
+
+
 class ReserveModelsTest(unittest.TestCase):
     """Free Groq accounts get 100 requests a day per model: use the reserve models when one runs out."""
 

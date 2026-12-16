@@ -89,7 +89,13 @@ class MessageTest(unittest.TestCase):
         for case in VECTORS["reply"]:
             target = None if case["target"] == "-" else case["target"]
             self.assertEqual(protocol.parse_frame(case["payload"]),
-                             protocol.Reply(case["id"], case["chatType"], target, case["text"]))
+                             protocol.Reply(case["id"], case["chatType"], target, case["text"], case.get("lang")))
+
+    def test_reply_with_unknown_language_is_rejected(self):
+        for payload in ("BF1|REPLY-xx|1|WHISPER|Kara|hola", "BF1|REPLY-PT|1|WHISPER|Kara|hola",
+                        "BF1|REPLY-|1|WHISPER|Kara|hola"):
+            with self.subTest(payload):
+                self.assertIsNone(protocol.parse_frame(payload))
 
     def test_build_send_payload(self):
         for case in VECTORS["send"]:

@@ -26,7 +26,7 @@ class Entry:
 def process(msg: protocol.Message | protocol.Reply, translator, captured_at: float, clock=time.monotonic) -> Entry:
     try:
         if isinstance(msg, protocol.Reply):
-            result, error = translator.translate_reply(msg.text), None
+            result, error = translator.translate_reply(msg.text, msg.lang), None
         else:
             result, error = translator.translate(msg.text), None
     except translate.TranslationFailed as exc:
@@ -39,7 +39,8 @@ def process(msg: protocol.Message | protocol.Reply, translator, captured_at: flo
 def heading(msg: protocol.Message | protocol.Reply) -> str:
     """"[Susurro] Kara" for received messages, "[Tú → Kara]" for the player's replies."""
     if isinstance(msg, protocol.Reply):
-        return f"[Tú → {msg.target or protocol.label(msg.chat_type)}]"
+        to = msg.target or protocol.label(msg.chat_type)
+        return f"[Tú → {to}/{msg.lang}]" if msg.lang else f"[Tú → {to}]"
     return f"[{protocol.label(msg.chat_type)}] {msg.sender}"
 
 

@@ -75,12 +75,19 @@ class ReplyProcessTest(unittest.TestCase):
                 calls.append((text, target))
                 return translate.Translation(text, "OK, coming", "es", "api")
 
-            def translate_reply(self, text):
-                return self.translate(text, target="en")
+            def translate_reply(self, text, lang=None):
+                return self.translate(text, target=lang or "en")
 
         entry = pipeline.process(protocol.Reply(3, "WHISPER", "Kara", "vale, voy"), Spy(), 0.0, clock=lambda: 0.2)
         self.assertEqual(calls, [("vale, voy", "en")])
         self.assertEqual(entry.translation.text, "OK, coming")
+        pipeline.process(protocol.Reply(4, "WHISPER", "Joao", "vale, voy", "pt"), Spy(), 0.0, clock=lambda: 0.2)
+        self.assertEqual(calls[-1], ("vale, voy", "pt"))
+
+    def test_reply_in_another_language_shows_it(self):
+        reply = protocol.Reply(3, "WHISPER", "Joao", "vamos", "pt")
+        entry = pipeline.Entry(reply, translate.Translation("vamos", "vamos lá", "es", "api"), None, 300)
+        self.assertEqual(pipeline.terminal_lines(entry)[0], "[Tú → Joao/pt] vamos lá")
 
     def test_reply_terminal_line(self):
         reply = protocol.Reply(3, "GUILD", None, "vamos")

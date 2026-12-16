@@ -7,8 +7,21 @@ ns.Reply = Reply
 
 local MAX_CHAT_BYTES = 255
 local CHANNELS = { g = "GUILD", p = "PARTY", b = "RAID" }
-local USAGE = "Escribe /en <texto> para responder en inglés al último susurro, "
-  .. "o /en g <texto> (hermandad), /en p <texto> (grupo) y /en b <texto> (banda)."
+-- Reply commands: /en keeps the original frame (lang nil); the others add their code to it.
+local LANGUAGES = {
+  { command = "en", name = "inglés" },
+  { command = "pt", name = "portugués", lang = "pt" },
+  { command = "fr", name = "francés", lang = "fr" },
+  { command = "de", name = "alemán", lang = "de" },
+  { command = "ru", name = "ruso", lang = "ru" },
+  { command = "it", name = "italiano", lang = "it" },
+}
+
+local function Usage(language)
+  local c = "/" .. language.command
+  return "Escribe " .. c .. " <texto> para responder en " .. language.name .. " al último susurro, o "
+    .. c .. " g <texto> (hermandad), " .. c .. " p <texto> (grupo) y " .. c .. " b <texto> (banda)."
+end
 
 local CONFIRM_SECONDS = 60
 local awaiting = nil -- translated reply waiting for /si when confirmation is on
@@ -39,16 +52,16 @@ function Reply.Failed(reply, reason)
   ns.Print("No se envió tu respuesta (" .. reason .. "). Tu texto: " .. reply.text)
 end
 
-SLASH_BABELFOREVEREN1 = "/en"
-SlashCmdList["BABELFOREVEREN"] = function(input)
+local function StartReply(language, input)
+  local usage = Usage(language)
   local text = (input or ""):match("^%s*(.-)%s*$")
   if text == "" then
-    ns.Print(USAGE)
+    ns.Print(usage)
     return
   end
   local chatType, target
   if CHANNELS[text:lower()] then
-    ns.Print(USAGE)
+    ns.Print(usage)
     return
   end
   local first, rest = text:match("^(%S+)%s+(.+)$")
@@ -57,14 +70,20 @@ SlashCmdList["BABELFOREVEREN"] = function(input)
   else
     target = ns.LastWhisperTarget()
     if not target then
-      ns.Print("Nadie te ha susurrado todavía. " .. USAGE)
+      ns.Print("Nadie te ha susurrado todavía. " .. usage)
       return
     end
     chatType = "WHISPER"
   end
   local id = ns.NextId()
-  ns.Pixels.Enqueue(ns.Protocol.BuildReplyPayload(id, chatType, target, text))
+  ns.Pixels.Enqueue(ns.Protocol.BuildReplyPayload(id, chatType, target, text, language.lang))
   ns.Receiver.Expect(id, { chatType = chatType, target = target, text = text })
+end
+
+for _, language in ipairs(LANGUAGES) do
+  local key = "BABELFOREVER" .. language.command:upper()
+  _G["SLASH_" .. key .. "1"] = "/" .. language.command
+  SlashCmdList[key] = function(input) StartReply(language, input) end
 end
 
 SLASH_BABELFOREVERSI1 = "/si"

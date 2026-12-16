@@ -63,7 +63,7 @@ for _, case in ipairs(V.paste) do
 end
 
 for _, case in ipairs(V.reply) do
-  check("reply " .. case.id, P.BuildReplyPayload(case.id, case.chatType, case.target ~= "-" and case.target or nil, case.text), case.payload)
+  check("reply " .. case.id, P.BuildReplyPayload(case.id, case.chatType, case.target ~= "-" and case.target or nil, case.text, case.lang), case.payload)
 end
 
 for _, case in ipairs(V.send) do

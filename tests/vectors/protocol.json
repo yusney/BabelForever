@@ -581,6 +581,22 @@
       "target": "-",
       "text": "¿alguien para | mazmorra?",
       "payload": "BF1|REPLY|4|GUILD|-|¿alguien para | mazmorra?"
+    },
+    {
+      "id": 5,
+      "chatType": "WHISPER",
+      "target": "Joao",
+      "lang": "pt",
+      "text": "vale, voy",
+      "payload": "BF1|REPLY-pt|5|WHISPER|Joao|vale, voy"
+    },
+    {
+      "id": 6,
+      "chatType": "RAID",
+      "target": "-",
+      "lang": "ru",
+      "text": "pull en 5",
+      "payload": "BF1|REPLY-ru|6|RAID|-|pull en 5"
     }
   ],
   "send": [

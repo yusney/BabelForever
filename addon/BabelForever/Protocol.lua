@@ -122,9 +122,11 @@ function Protocol.LooksSpanish(text)
   return spanish > 0 and spanish > english
 end
 
--- Pixel payload for a reply typed with /en; target is nil for channels without one.
-function Protocol.BuildReplyPayload(id, chatType, target, text)
-  return "BF1|REPLY|" .. id .. "|" .. chatType .. "|" .. (target or "-") .. "|" .. text
+-- Pixel payload for a reply typed with /en (or /pt, /fr...); target is nil for channels without one.
+-- lang: nil for English (/en, the original frame), or a code such as "pt" -> "BF1|REPLY-pt|...".
+function Protocol.BuildReplyPayload(id, chatType, target, text, lang)
+  local kind = lang and ("REPLY-" .. lang) or "REPLY"
+  return "BF1|" .. kind .. "|" .. id .. "|" .. chatType .. "|" .. (target or "-") .. "|" .. text
 end
 
 -- Splits text into chunks of at most maxBytes, at the last space when possible,

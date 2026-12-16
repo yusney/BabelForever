@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from typing import Callable, Protocol
 
 USER_AGENT = "BabelForever/0.2"
-LANGUAGE_NAMES = {"es": "Spanish", "en": "English"}
+LANGUAGE_NAMES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German",
+                  "ru": "Russian", "it": "Italian"}
 
 # WoW escape sequences that must never be translated: coloured links, plain links, textures, colour codes.
 _PROTECTED_RE = re.compile(
@@ -231,9 +232,9 @@ class Translator:
         # so a hit restores the links of the message being translated, not those of the cached one.
         self._cache: collections.OrderedDict[tuple[str, str], Translation] = collections.OrderedDict()
 
-    def translate_reply(self, text: str) -> Translation | None:
-        """The player's own text, into the other players' language."""
-        return self.translate(text, target=self.their_lang)
+    def translate_reply(self, text: str, lang: str | None = None) -> Translation | None:
+        """The player's own text, into `lang` (/pt, /fr...) or the other players' language (/en)."""
+        return self.translate(text, target=lang or self.their_lang)
 
     def translate(self, text: str, target: str | None = None) -> Translation | None:
         """Into `target` (default: my language). already_own means the text was already in `target`."""

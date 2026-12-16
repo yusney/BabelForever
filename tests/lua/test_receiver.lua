@@ -189,6 +189,31 @@ do -- /en replies to the last whisper with its full name; the SEND paste sends i
   check("send: duplicate paste not resent", #g.sent, 1)
 end
 
+do -- /pt, /fr, /de, /ru, /it reply like /en, in their language (extra reply languages)
+  local g = NewGame()
+  g.now = 1
+  g.whisper("alguém quer fazer masmorra?", "Joao")
+  g.slash("BABELFOREVERPT", "vale, voy")
+  check("pt: REPLY-pt painted", g.painted[#g.painted], "BF1|REPLY-pt|1|WHISPER|Joao|vale, voy")
+  g.slash("BABELFOREVERFR", "p vamos")
+  check("fr p: party REPLY-fr", g.painted[#g.painted], "BF1|REPLY-fr|2|PARTY|-|vamos")
+  g.slash("BABELFOREVERDE", "b pull en 5")
+  check("de b: raid REPLY-de", g.painted[#g.painted], "BF1|REPLY-de|3|RAID|-|pull en 5")
+  g.slash("BABELFOREVERRU", "g hola")
+  check("ru g: guild REPLY-ru", g.painted[#g.painted], "BF1|REPLY-ru|4|GUILD|-|hola")
+  g.slash("BABELFOREVERIT", "gracias")
+  check("it: REPLY-it to last whisper", g.painted[#g.painted], "BF1|REPLY-it|5|WHISPER|Joao|gracias")
+  check("pt: slash command registered", _G.SLASH_BABELFOREVERPT1, "/pt")
+  check("it: slash command registered", _G.SLASH_BABELFOREVERIT1, "/it")
+  local count = #g.painted
+  g.slash("BABELFOREVERPT", "")
+  check("pt empty: usage in Portuguese", g.printed("portugués"), true)
+  check("pt empty: nothing painted", #g.painted, count)
+  g.advance(0.5)
+  g.paste("BF1||SEND||1||ok, vou")
+  check("pt send: whisper sent", g.sent[1] and g.sent[1].text, "ok, vou")
+end
+
 do -- channels, missing whisper target, unknown ids, long text
   local g = NewGame()
   g.now = 1

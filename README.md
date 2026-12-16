@@ -40,7 +40,7 @@ Funciona en **Linux con X11**. Windows todavía no está disponible.
 
 ### Leer en español
 
-Los susurros, el grupo y la banda en inglés aparecen así en tu chat:
+Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán, ruso, italiano… el idioma se detecta solo) aparecen así en tu chat:
 
 ```
 [ES] [Susurro] Kara: ¿Vienes a la mazmorra?
@@ -56,6 +56,17 @@ Solo tú ves esas líneas. Los mensajes que ya están en español no se traducen
 | el grupo | `/en p vale, voy` |
 | la banda | `/en b vale, voy` |
 | la hermandad | `/en g vale, voy` |
+
+Para responder en otro idioma, cambia `/en` por el comando de ese idioma. Funciona igual con `g`, `p` y `b`:
+
+| Idioma | Comando | Ejemplo |
+| --- | --- | --- |
+| Inglés | `/en` | `/en vale, voy` |
+| Portugués | `/pt` | `/pt p vale, voy` |
+| Francés | `/fr` | `/fr vale, voy` |
+| Alemán | `/de` | `/de b pull en 5` |
+| Ruso | `/ru` | `/ru gracias` |
+| Italiano | `/it` | `/it gracias` |
 
 Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar`. Cada respuesta te aparecerá primero en el chat y la envías con `/si`. Vuelve a escribir `/babel confirmar` para desactivarlo.
 
