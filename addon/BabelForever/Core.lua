@@ -39,6 +39,8 @@ function ns.Settings()
   for _, key in ipairs({ "WHISPER", "PARTY", "RAID" }) do
     if channels[key] == nil then channels[key] = true end
   end
+  BabelForeverDB.hidden = BabelForeverDB.hidden or {}         -- built-in phrases hidden from the panel
+  BabelForeverDB.myPhrases = BabelForeverDB.myPhrases or {}   -- the player's own phrases (Spanish)
   return BabelForeverDB
 end
 
@@ -93,13 +95,12 @@ SlashCmdList["BABELFOREVER"] = function(input)
     if not settings.confirm then ns.Reply.ClearAwaiting() end
     ns.Print(settings.confirm and "Confirmación activada: verás cada respuesta traducida y la envías con /si."
       or "Confirmación desactivada: las respuestas se envían en cuanto se traducen.")
-  elseif command == "idioma" then
-    ns.Language.Toggle()
   elseif command == "debug" then
     ns.debug = not ns.debug
     ns.Print("Modo de depuración " .. (ns.debug and "activado." or "desactivado."))
   else
     ns.Print("Comandos: /en <texto> (responde en inglés; también /pt, /fr, /de, /ru, /it, /es), /babel confirmar (confirmar antes de enviar), "
-      .. "/babel idioma (elige en qué idioma ves los mensajes), /babel recv (abre el receptor 10 s), /babel debug (activa o desactiva la depuración).")
+      .. "/babel recv (abre el receptor 10 s), /babel debug (activa o desactiva la depuración). "
+      .. "El idioma y las frases se configuran en Opciones > AddOns > BabelForever (o con el botón Opciones de la barra).")
   end
 end

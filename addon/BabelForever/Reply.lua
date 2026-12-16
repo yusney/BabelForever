@@ -53,6 +53,14 @@ function Reply.Failed(reply, reason)
   ns.Print("No se envió tu respuesta (" .. reason .. "). Tu texto: " .. reply.text)
 end
 
+-- Sends text through the program: it comes back translated (into lang, or English when nil)
+-- and goes to chatType/target. Used by /en, /pt... and by the player's own phrases.
+function Reply.Start(chatType, target, text, lang)
+  local id = ns.NextId()
+  ns.Pixels.Enqueue(ns.Protocol.BuildReplyPayload(id, chatType, target, text, lang))
+  ns.Receiver.Expect(id, { chatType = chatType, target = target, text = text })
+end
+
 local function StartReply(language, input)
   local usage = Usage(language)
   local text = (input or ""):match("^%s*(.-)%s*$")
@@ -76,9 +84,7 @@ local function StartReply(language, input)
     end
     chatType = "WHISPER"
   end
-  local id = ns.NextId()
-  ns.Pixels.Enqueue(ns.Protocol.BuildReplyPayload(id, chatType, target, text, language.lang))
-  ns.Receiver.Expect(id, { chatType = chatType, target = target, text = text })
+  Reply.Start(chatType, target, text, language.lang)
 end
 
 for _, language in ipairs(LANGUAGES) do

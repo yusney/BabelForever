@@ -32,6 +32,16 @@ local function NewGame()
   _G.UISpecialFrames = {}
   _G.GameFontNormalSmall, _G.GameFontHighlightSmall = {}, {}
   _G.BabelForeverDB = nil
+  g.chatBox = nil -- { chatType =, tellTarget =, channelTarget = } as the chat box attributes
+  _G.DEFAULT_CHAT_FRAME.editBox = { GetAttribute = function(_, name) return g.chatBox and g.chatBox[name] end }
+  _G.Settings = {
+    RegisterCanvasLayoutCategory = function(frame, name)
+      g.optionsPanel, g.optionsName = frame, name
+      return { GetID = function() return 42 end }
+    end,
+    RegisterAddOnCategory = function(category) g.optionsCategory = category end,
+    OpenToCategory = function(id) g.optionsOpened = id end,
+  }
   g.sent, g.painted = {}, {}
   _G.SendChatMessage = function(text, chatType, _, target)
     g.sent[#g.sent + 1] = { text = text, chatType = chatType, target = target }
@@ -48,6 +58,8 @@ local function NewGame()
       Show = function(s) s.shown = true end,
       Hide = function(s) s.shown = false end,
       IsShown = function(s) return s.shown end,
+      SetChecked = function(s, v) s.checked = v end,
+      GetChecked = function(s) return s.checked end,
       CreateTexture = function() return setmetatable({}, { __index = function() return noop end }) end,
       CreateFontString = function() return setmetatable({}, { __index = function() return noop end }) end,
     }
@@ -56,7 +68,7 @@ local function NewGame()
     return f
   end
   g.ns = {}
-  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases", "Language" }) do
+  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases", "Options" }) do
     assert(loadfile("addon/BabelForever/" .. name .. ".lua"))("BabelForever", g.ns)
   end
   local enqueue = g.ns.Pixels.Enqueue
@@ -65,10 +77,9 @@ local function NewGame()
     enqueue(payload)
   end
   for _, f in ipairs(g.frames) do
-    if f.scripts.OnEnterPressed then g.box = f end
+    if f.scripts.OnEnterPressed and not g.box then g.box = f end -- the receiver is created first
     if f.scripts.OnUpdate then g.block = f end
     if f.scripts.OnEvent and not g.events then g.events = f end -- Core's frame is created first
-    if rawget(f, "languageWindow") then g.language = f end
   end
   function g.advance(seconds)
     for _ = 1, math.floor(seconds / 0.05 + 0.5) do
@@ -88,6 +99,16 @@ local function NewGame()
   function g.button(label)
     for _, f in ipairs(g.frames) do
       if f.scripts.OnClick and (f.text or ""):find(label, 1, true) then return f end
+    end
+  end
+  function g.tagged(key, value)
+    for _, f in ipairs(g.frames) do
+      if rawget(f, key) ~= nil and (value == nil or rawget(f, key) == value) then return f end
+    end
+  end
+  function g.shownRow(field, value)
+    for _, f in ipairs(g.frames) do
+      if f.shown and rawget(f, field) == value then return f end
     end
   end
   function g.slash(name, input) _G.SlashCmdList[name](input) end
@@ -369,32 +390,111 @@ do -- quick phrases (S10)
   check("phrases: 19 phrases", count, 19)
 end
 
-do -- Language window (S1-S4): choose the language messages are shown in
+do -- Options page (opciones-frases S1-S2, S6): registered in Options > AddOns, language choice
   local g = NewGame()
+  check("options: registered", g.optionsName, "BabelForever")
+  check("options: added to AddOns", g.optionsCategory ~= nil, true)
+  g.click("Opciones")
+  check("options: bar button opens the page", g.optionsOpened, 42)
+  g.optionsPanel.scripts.OnShow(g.optionsPanel)
   g.whisper("hello there", "Bob")
   check("lang default: plain MSG", g.painted[#g.painted], "BF1|MSG|1|WHISPER|Bob|hello there")
   g.whisper("hola, ¿qué tal?", "Bob")
   check("lang default: Spanish skipped", #g.painted, 1)
-  check("lang: bar button", g.exact("Idioma") ~= nil, true)
-  g.click("Idioma")
-  check("lang: window opens", g.language.shown, true)
-  g.click("Inglés")
+  check("lang: Spanish checked", g.tagged("langCode", "es").checked, true)
+  local english = g.tagged("langCode", "en")
+  english.scripts.OnClick(english)
   check("lang en: saved", _G.BabelForeverDB.lang, "en")
+  check("lang en: checked alone", g.tagged("langCode", "es").checked, false)
   check("lang en: told", g.printed("Los mensajes se mostrarán en inglés."), true)
   g.whisper("hola, ¿qué tal?", "Bob")
   check("lang en: Spanish now translated", g.painted[#g.painted], "BF1|MSG-en|2|WHISPER|Bob|hola, ¿qué tal?")
-  g.slash("BABELFOREVER", "idioma")
-  check("lang: /babel idioma toggles", g.language.shown, false)
-  g.slash("BABELFOREVER", "idioma")
-  g.click("Español")
+  local spanish = g.tagged("langCode", "es")
+  spanish.scripts.OnClick(spanish)
   check("lang es: saved", _G.BabelForeverDB.lang, "es")
   g.whisper("hola otra vez, ¿vienes?", "Bob")
   check("lang es: Spanish skipped again", #g.painted, 2)
-  for _, name in ipairs({ "Portugués", "Francés", "Alemán", "Ruso", "Italiano" }) do
-    check("lang: option " .. name, g.exact(name) ~= nil, true)
+  for _, code in ipairs({ "pt", "fr", "de", "ru", "it" }) do
+    check("lang: option " .. code, g.tagged("langCode", code) ~= nil, true)
   end
   g.slash("BABELFOREVER", "")
-  check("lang: help mentions /babel idioma", g.printed("/babel idioma"), true)
+  check("help: points to the options page", g.printed("Opciones > AddOns > BabelForever"), true)
+  check("no /babel idioma", g.printed("/babel idioma"), false)
+end
+
+do -- Phrases shown or hidden from the options page (S3)
+  local g = NewGame()
+  g.group = true
+  g.optionsPanel.scripts.OnShow(g.optionsPanel)
+  local ready = g.tagged("phraseKey", "ready")
+  check("hide: checked by default", ready.checked, true)
+  g.click("Frases")
+  check("hide: Listo shown", g.shownRow("phrase", "ready") ~= nil, true)
+  ready:SetChecked(false)
+  ready.scripts.OnClick(ready)
+  check("hide: saved", _G.BabelForeverDB.hidden.ready, true)
+  check("hide: Listo gone from the panel", g.shownRow("phrase", "ready"), nil)
+  check("hide: others still there", g.shownRow("phrase", "ty") ~= nil, true)
+  ready:SetChecked(true)
+  ready.scripts.OnClick(ready)
+  check("show again: saved", _G.BabelForeverDB.hidden.ready, nil)
+  check("show again: Listo back", g.shownRow("phrase", "ready") ~= nil, true)
+end
+
+do -- Own phrases (S4): added on the page, shown in the panel, sent translated like /en
+  local g = NewGame()
+  g.now = 1
+  g.group = true
+  g.optionsPanel.scripts.OnShow(g.optionsPanel)
+  local input, add = g.tagged("inputBox"), g.tagged("addButton")
+  input.text = "gracias por el grupo, nos vemos"
+  add.scripts.OnClick(add)
+  check("own: saved", _G.BabelForeverDB.myPhrases[1], "gracias por el grupo, nos vemos")
+  check("own: input cleared", input.text, "")
+  input.text = "gracias por el grupo, nos vemos"
+  add.scripts.OnClick(add)
+  check("own: no duplicates", #_G.BabelForeverDB.myPhrases, 1)
+  local row = g.shownRow("own", "gracias por el grupo, nos vemos")
+  check("own: shown in the panel", row ~= nil, true)
+  row.scripts.OnClick(row)
+  check("own: goes through the program", g.painted[#g.painted], "BF1|REPLY|1|PARTY|-|gracias por el grupo, nos vemos")
+  g.advance(0.5)
+  g.paste("BF1||SEND||1||thanks for the group, see you")
+  check("own: sent translated", g.sent[1] and g.sent[1].text, "thanks for the group, see you")
+  check("own: sent to the party", g.sent[1] and g.sent[1].chatType, "PARTY")
+  for i = 2, 10 do input.text = "frase " .. i; add.scripts.OnClick(add) end
+  input.text = "una más"
+  add.scripts.OnClick(add)
+  check("own: at most 10", #_G.BabelForeverDB.myPhrases, 10)
+  check("own: explains the limit", g.printed("Borra una"), true)
+  local delete = g.tagged("deleteIndex", 1)
+  delete.scripts.OnClick(delete)
+  check("own: deleted", _G.BabelForeverDB.myPhrases[1], "frase 2")
+  check("own: gone from the panel", g.shownRow("own", "gracias por el grupo, nos vemos"), nil)
+end
+
+do -- A phrase goes to the chat the player is on (S5)
+  local g = NewGame()
+  g.chatBox = { chatType = "GUILD" }
+  g.click("Frases")
+  g.click("Listo")
+  check("chat: guild", g.sent[1] and (g.sent[1].text .. "/" .. g.sent[1].chatType), "ready/GUILD")
+  g.chatBox = { chatType = "WHISPER", tellTarget = "Kara" }
+  g.click("Frases")
+  g.click("Gracias")
+  check("chat: whisper target", g.sent[2] and (g.sent[2].chatType .. "/" .. tostring(g.sent[2].target)), "WHISPER/Kara")
+  g.chatBox = { chatType = "CHANNEL", channelTarget = 2 }
+  g.click("Frases")
+  g.click("Gracias")
+  check("chat: channel number", g.sent[3] and (g.sent[3].chatType .. "/" .. tostring(g.sent[3].target)), "CHANNEL/2")
+  g.chatBox = { chatType = "SAY" }
+  g.click("Frases")
+  g.click("Gracias")
+  check("chat: say", g.sent[4] and g.sent[4].chatType, "SAY")
+  g.chatBox = { chatType = "WHISPER" } -- no target: falls back to the group rule
+  g.click("Frases")
+  g.click("Gracias")
+  check("chat: whisper without target, no group", #g.sent, 4)
 end
 
 print(string.format("%d/%d receiver checks passed", total - failures, total))

@@ -1,5 +1,7 @@
--- Quick phrases (phase 4 S10): a bar button opens a panel of common group phrases shown in Spanish;
--- a click sends the English text at once. No pixels, program or API involved.
+-- Quick phrases (phase 4 S10): a bar button opens a panel of common phrases shown in Spanish.
+-- A built-in phrase sends its English text at once (no program, no API). The player's own phrases
+-- (written in Spanish on the options page) go through the program like /en and are sent translated.
+-- Either goes to the chat the player is on; the options page hides the phrases the player does not want.
 local _, ns = ...
 
 local GROUPS = {
@@ -31,8 +33,12 @@ local GROUPS = {
     { "¿Os importa si lo pido?", "mind if I need?" },
   } },
 }
-local COLUMNS = { { 1, 2 }, { 3, 4 } } -- groups shown in each column
+ns.PHRASE_GROUPS = GROUPS
+local MINE = "Mis frases"
 local ROW_HEIGHT, COLUMN_WIDTH, PADDING = 16, 180, 8
+-- Chat types a phrase can go to; WHISPER and CHANNEL also need the chat box's target.
+local CHAT_TYPES = { SAY = true, YELL = true, PARTY = true, RAID = true, GUILD = true, OFFICER = true,
+  INSTANCE_CHAT = true, WHISPER = "tellTarget", CHANNEL = "channelTarget" }
 
 -- Raid first, then an instance-only group (dungeon finder), then the party.
 local function GroupChannel()
@@ -42,6 +48,35 @@ local function GroupChannel()
   if instance and not home then return "INSTANCE_CHAT" end
   if IsInGroup() then return "PARTY" end
   return nil
+end
+
+local function ChatBox()
+  local util = ChatFrameUtil or {}
+  local getters = { util.GetActiveWindow, ChatEdit_GetActiveWindow, util.GetLastActiveWindow,
+    ChatEdit_GetLastActiveWindow }
+  for _, get in ipairs(getters) do
+    local box = type(get) == "function" and get()
+    if box then return box end
+  end
+  return DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox
+end
+
+-- The chat the player is on (chat box channel), or nil when the chat box says nothing usable.
+local function CurrentChat()
+  local box = ChatBox()
+  local chatType = box and box.GetAttribute and box:GetAttribute("chatType")
+  local needs = chatType and CHAT_TYPES[chatType]
+  if not needs then return nil end
+  if needs == true then return chatType end
+  local target = box:GetAttribute(needs)
+  if target == nil or target == "" then return nil end
+  return chatType, target
+end
+
+local function Destination()
+  local chatType, target = CurrentChat()
+  if chatType then return chatType, target end
+  return GroupChannel()
 end
 
 local panel = CreateFrame("Frame", "BabelForeverPhrases", UIParent)
@@ -54,55 +89,107 @@ table.insert(UISpecialFrames, "BabelForeverPhrases") -- Esc closes it
 
 local function Send(row)
   panel:Hide()
-  local channel = GroupChannel()
-  if not channel then
-    ns.Print("Para usar las frases tienes que estar en un grupo o en una banda.")
+  local chatType, target = Destination()
+  if not chatType then
+    ns.Print("No sé a qué chat enviarla: abre el chat en el canal que quieras o únete a un grupo.")
     return
   end
-  SendChatMessage(row.phrase, channel)
+  if row.own then
+    ns.Reply.Start(chatType, target, row.own)
+  else
+    SendChatMessage(row.phrase, chatType, nil, target)
+  end
 end
 
-local tallest = 0
-for column, groupIndexes in ipairs(COLUMNS) do
-  local y = -PADDING
-  for _, groupIndex in ipairs(groupIndexes) do
-    local group = GROUPS[groupIndex]
-    local title = CreateFrame("Frame", nil, panel)
+local titles, rows = {}, {}
+
+local function Title(index)
+  local title = titles[index]
+  if not title then
+    title = CreateFrame("Frame", nil, panel)
     title:SetSize(COLUMN_WIDTH, ROW_HEIGHT)
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", PADDING + (column - 1) * COLUMN_WIDTH, y)
-    local label = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    if label then
-      label:SetAllPoints()
-      label:SetJustifyH("LEFT")
-      label:SetText(group.title)
-    end
-    y = y - ROW_HEIGHT
-    for _, phrase in ipairs(group.phrases) do
-      local row = CreateFrame("Button", nil, panel)
-      row.phrase = phrase[2]
-      row:SetSize(COLUMN_WIDTH - 8, ROW_HEIGHT)
-      row:SetPoint("TOPLEFT", panel, "TOPLEFT", PADDING + 8 + (column - 1) * COLUMN_WIDTH, y)
-      row:SetNormalFontObject("GameFontHighlightSmall")
-      row:SetText(phrase[1])
-      local fontString = row:GetFontString()
-      if fontString then fontString:SetJustifyH("LEFT"); fontString:SetPoint("LEFT") end
-      local highlight = row:CreateTexture(nil, "HIGHLIGHT")
-      highlight:SetAllPoints()
-      highlight:SetColorTexture(1, 1, 1, 0.15)
-      row:SetScript("OnClick", Send)
-      row:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Se envía: " .. self.phrase)
-        GameTooltip:Show()
-      end)
-      row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-      y = y - ROW_HEIGHT
-    end
-    y = y - 4
+    title.label = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    title.label:SetAllPoints()
+    title.label:SetJustifyH("LEFT")
+    titles[index] = title
   end
-  tallest = math.max(tallest, -y)
+  return title
 end
-panel:SetSize(#COLUMNS * COLUMN_WIDTH + 2 * PADDING, tallest + PADDING)
+
+local function Row(index)
+  local row = rows[index]
+  if not row then
+    row = CreateFrame("Button", nil, panel)
+    row:SetSize(COLUMN_WIDTH - 8, ROW_HEIGHT)
+    row:SetNormalFontObject("GameFontHighlightSmall")
+    row:SetText(" ")
+    local fontString = row:GetFontString()
+    if fontString then fontString:SetJustifyH("LEFT"); fontString:SetPoint("LEFT") end
+    local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 1, 1, 0.15)
+    row:SetScript("OnClick", Send)
+    row:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(self.own and "Se envía traducida al inglés." or ("Se envía: " .. self.phrase))
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    rows[index] = row
+  end
+  return row
+end
+
+-- Groups to show: built-in phrases the player did not hide, then the player's own.
+local function VisibleGroups()
+  local settings = ns.Settings()
+  local groups = {}
+  for _, group in ipairs(GROUPS) do
+    local shown = {}
+    for _, phrase in ipairs(group.phrases) do
+      if not settings.hidden[phrase[2]] then shown[#shown + 1] = { label = phrase[1], phrase = phrase[2] } end
+    end
+    if #shown > 0 then groups[#groups + 1] = { title = group.title, phrases = shown } end
+  end
+  local mine = {}
+  for _, text in ipairs(settings.myPhrases) do mine[#mine + 1] = { label = text, own = text } end
+  if #mine > 0 then groups[#groups + 1] = { title = MINE, phrases = mine } end
+  return groups
+end
+
+local Phrases = {}
+ns.Phrases = Phrases
+
+-- Lays the panel out again from the saved settings (called after any change on the options page).
+function Phrases.Rebuild()
+  for _, frame in ipairs(titles) do frame:Hide() end
+  for _, frame in ipairs(rows) do frame:Hide() end
+  local groups = VisibleGroups()
+  local half = math.ceil(#groups / 2)
+  local nextTitle, nextRow, tallest = 1, 1, 0
+  local y = { -PADDING, -PADDING }
+  for index, group in ipairs(groups) do
+    local column = index <= half and 1 or 2
+    local title = Title(nextTitle)
+    nextTitle = nextTitle + 1
+    title.label:SetText(group.title)
+    title:SetPoint("TOPLEFT", panel, "TOPLEFT", PADDING + (column - 1) * COLUMN_WIDTH, y[column])
+    title:Show()
+    y[column] = y[column] - ROW_HEIGHT
+    for _, phrase in ipairs(group.phrases) do
+      local row = Row(nextRow)
+      nextRow = nextRow + 1
+      row.phrase, row.own = phrase.phrase or false, phrase.own or false
+      row:SetText(phrase.label)
+      row:SetPoint("TOPLEFT", panel, "TOPLEFT", PADDING + 8 + (column - 1) * COLUMN_WIDTH, y[column])
+      row:Show()
+      y[column] = y[column] - ROW_HEIGHT
+    end
+    y[column] = y[column] - 4
+    tallest = math.max(tallest, -y[column])
+  end
+  panel:SetSize(2 * COLUMN_WIDTH + 2 * PADDING, math.max(tallest, ROW_HEIGHT) + PADDING)
+end
 
 local button = CreateFrame("Button", nil, ns.Bar)
 button:SetSize(ns.BAR_SLOT - 2, 18)
@@ -114,11 +201,16 @@ buttonBackground:SetAllPoints()
 buttonBackground:SetColorTexture(0, 0, 0, 0.5)
 panel:SetPoint("BOTTOMLEFT", button, "TOPLEFT", 0, 4)
 button:SetScript("OnClick", function()
-  if panel:IsShown() then panel:Hide() else panel:Show() end
+  if panel:IsShown() then
+    panel:Hide()
+  else
+    Phrases.Rebuild()
+    panel:Show()
+  end
 end)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
-  GameTooltip:SetText("BabelForever: frases rápidas en inglés para el grupo o la banda.")
+  GameTooltip:SetText("BabelForever: frases rápidas. Se envían al chat en el que estás.")
   GameTooltip:Show()
 end)
 button:SetScript("OnLeave", function() GameTooltip:Hide() end)

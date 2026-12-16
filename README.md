@@ -109,8 +109,16 @@ Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar
 | Botón | Qué hace |
 | --- | --- |
 | **Susurros**, **Grupo**, **Banda** | Activa (verde) o desactiva (gris) la traducción de ese canal. |
-| **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic se envían en inglés al grupo o a la banda al momento (ya vienen traducidas). |
-| **Idioma** | Abre una ventana para elegir en qué idioma ves los mensajes de los demás: español, inglés, portugués, francés, alemán, ruso o italiano. Sirve si otra persona usa tu computadora. También se abre con `/babel idioma`. |
+| **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic, la frase se envía en inglés al chat en el que estás (grupo, banda, hermandad, susurro, decir…). |
+| **Opciones** | Abre la página de BabelForever en las opciones del juego (también está en **Esc > Opciones > AddOns > BabelForever**). |
+
+### Opciones del addon
+
+En **Esc > Opciones > AddOns > BabelForever** (o con el botón **Opciones** de la barra) puedes:
+
+- **Elegir el idioma de los mensajes:** español, inglés, portugués, francés, alemán, ruso o italiano. Sirve si otra persona usa tu computadora.
+- **Elegir qué frases ves** en el panel **Frases**: desmarca las que no uses.
+- **Agregar tus propias frases** (hasta 10): escríbelas en español y pulsa **Agregar**. Aparecen en el panel **Frases** y se envían traducidas al inglés, por eso necesitan el programa abierto. Con **Borrar** las quitas.
 
 ## Opciones del instalador de Linux
 

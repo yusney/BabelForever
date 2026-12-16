@@ -12,7 +12,7 @@ local bar = CreateFrame("Frame", "BabelForeverBar", UIParent)
 ns.Bar = bar
 ns.BAR_SLOT = 74            -- width of one bar button slot
 ns.BAR_NEXT_SLOT = #BUTTONS -- first free slot index (0-based), used by Phrases.lua
-bar:SetSize((#BUTTONS + 2) * ns.BAR_SLOT, 18) -- +2: the Frases and Idioma buttons (Phrases.lua, Language.lua)
+bar:SetSize((#BUTTONS + 2) * ns.BAR_SLOT, 18) -- +2: the Frases and Opciones buttons (Phrases.lua, Options.lua)
 bar:SetPoint("BOTTOMLEFT", ChatFrame1 or UIParent, "TOPLEFT", 0, 28)
 
 local function Refresh(button)

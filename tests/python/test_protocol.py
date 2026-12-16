@@ -92,6 +92,13 @@ class MessageTest(unittest.TestCase):
             self.assertEqual(protocol.parse_frame(case["payload"]),
                              protocol.Reply(case["id"], case["chatType"], target, case["text"], case.get("lang")))
 
+    def test_own_phrase_reply_to_the_current_chat(self):
+        # Own phrases go to the chat the player is on: say, or a numbered channel.
+        self.assertEqual(protocol.parse_frame("BF1|REPLY|9|SAY|-|hola a todos"),
+                         protocol.Reply(9, "SAY", None, "hola a todos"))
+        self.assertEqual(protocol.parse_frame("BF1|REPLY|10|CHANNEL|2|hola"),
+                         protocol.Reply(10, "CHANNEL", "2", "hola"))
+
     def test_reply_with_unknown_language_is_rejected(self):
         for payload in ("BF1|REPLY-xx|1|WHISPER|Kara|hola", "BF1|REPLY-PT|1|WHISPER|Kara|hola",
                         "BF1|REPLY-|1|WHISPER|Kara|hola"):
