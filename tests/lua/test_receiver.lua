@@ -443,7 +443,7 @@ do -- Phrases shown or hidden from the options page (S3)
   check("show again: Listo back", g.shownRow("phrase", "ready") ~= nil, true)
 end
 
-do -- Own phrases (S4): added on the page, shown in the panel, sent translated like /en
+do -- Own phrases (S4, S7): translated once when added, saved, then sent from the click with no API call
   local g = NewGame()
   g.now = 1
   g.group = true
@@ -451,28 +451,49 @@ do -- Own phrases (S4): added on the page, shown in the panel, sent translated l
   local input, add = g.tagged("inputBox"), g.tagged("addButton")
   input.text = "gracias por el grupo, nos vemos"
   add.scripts.OnClick(add)
-  check("own: saved", _G.BabelForeverDB.myPhrases[1], "gracias por el grupo, nos vemos")
+  check("own: saved", _G.BabelForeverDB.myPhrases[1].text, "gracias por el grupo, nos vemos")
   check("own: input cleared", input.text, "")
+  check("own: asks the program once", g.painted[#g.painted], "BF1|REPLY|1|PHRASE|-|gracias por el grupo, nos vemos")
   input.text = "gracias por el grupo, nos vemos"
   add.scripts.OnClick(add)
   check("own: no duplicates", #_G.BabelForeverDB.myPhrases, 1)
-  local row = g.shownRow("own", "gracias por el grupo, nos vemos")
-  check("own: shown in the panel", row ~= nil, true)
-  row.scripts.OnClick(row)
-  check("own: goes through the program", g.painted[#g.painted], "BF1|REPLY|1|PARTY|-|gracias por el grupo, nos vemos")
   g.advance(0.5)
   g.paste("BF1||SEND||1||thanks for the group, see you")
-  check("own: sent translated", g.sent[1] and g.sent[1].text, "thanks for the group, see you")
+  check("own: translation saved", _G.BabelForeverDB.myPhrases[1].en, "thanks for the group, see you")
+  check("own: nothing sent when it arrives", #g.sent, 0)
+  check("own: told it is ready", g.printed("Frase lista"), true)
+  local painted = #g.painted
+  g.click("Frases")
+  local row = g.shownRow("own", _G.BabelForeverDB.myPhrases[1])
+  check("own: shown in the panel", row ~= nil, true)
+  row.scripts.OnClick(row)
+  check("own: sent from the click", g.sent[1] and g.sent[1].text, "thanks for the group, see you")
   check("own: sent to the party", g.sent[1] and g.sent[1].chatType, "PARTY")
-  for i = 2, 10 do input.text = "frase " .. i; add.scripts.OnClick(add) end
+  check("own: no new API request", #g.painted, painted)
+  input.text = "voy a por agua"
+  add.scripts.OnClick(add)
+  g.click("Frases")
+  local pendingRow = g.shownRow("own", _G.BabelForeverDB.myPhrases[2])
+  pendingRow.scripts.OnClick(pendingRow)
+  check("own untranslated: nothing sent", #g.sent, 1)
+  check("own untranslated: explains", g.printed("todavía no está traducida"), true)
+  check("own untranslated: asks again", g.painted[#g.painted], "BF1|REPLY|3|PHRASE|-|voy a por agua")
+  for i = 3, 10 do input.text = "frase " .. i; add.scripts.OnClick(add) end
   input.text = "una más"
   add.scripts.OnClick(add)
   check("own: at most 10", #_G.BabelForeverDB.myPhrases, 10)
   check("own: explains the limit", g.printed("Borra una"), true)
+  local first = _G.BabelForeverDB.myPhrases[1]
   local delete = g.tagged("deleteIndex", 1)
   delete.scripts.OnClick(delete)
-  check("own: deleted", _G.BabelForeverDB.myPhrases[1], "frase 2")
-  check("own: gone from the panel", g.shownRow("own", "gracias por el grupo, nos vemos"), nil)
+  check("own: deleted", _G.BabelForeverDB.myPhrases[1].text, "voy a por agua")
+  check("own: gone from the panel", g.shownRow("own", first), nil)
+end
+
+do -- Own phrases saved by 0.6.x as plain strings still load
+  local g = NewGame()
+  _G.BabelForeverDB.myPhrases = { "vieja frase" }
+  check("legacy: converted", g.ns.Settings().myPhrases[1].text, "vieja frase")
 end
 
 do -- A phrase goes to the chat the player is on (S5)

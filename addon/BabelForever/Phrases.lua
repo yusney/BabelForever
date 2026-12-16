@@ -1,6 +1,7 @@
 -- Quick phrases (phase 4 S10): a bar button opens a panel of common phrases shown in Spanish.
 -- A built-in phrase sends its English text at once (no program, no API). The player's own phrases
--- (written in Spanish on the options page) go through the program like /en and are sent translated.
+-- (written in Spanish on the options page) are translated once by the program and saved; a click
+-- sends the saved English at once, so the send always happens inside the click.
 -- Either goes to the chat the player is on; the options page hides the phrases the player does not want.
 local _, ns = ...
 
@@ -94,11 +95,16 @@ local function Send(row)
     ns.Print("No sé a qué chat enviarla: abre el chat en el canal que quieras o únete a un grupo.")
     return
   end
+  local text = row.phrase
   if row.own then
-    ns.Reply.Start(chatType, target, row.own)
-  else
-    SendChatMessage(row.phrase, chatType, nil, target)
+    text = row.own.en
+    if not text then
+      ns.Reply.TranslatePhrase(row.own)
+      ns.Print("Tu frase todavía no está traducida. Con el programa abierto, vuelve a hacer clic en un momento.")
+      return
+    end
   end
+  SendChatMessage(text, chatType, nil, target)
 end
 
 local titles, rows = {}, {}
@@ -131,7 +137,8 @@ local function Row(index)
     row:SetScript("OnClick", Send)
     row:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText(self.own and "Se envía traducida al inglés." or ("Se envía: " .. self.phrase))
+      local sent = self.own and self.own.en or self.phrase
+      GameTooltip:SetText(sent and ("Se envía: " .. sent) or "Todavía sin traducir.")
       GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -152,7 +159,7 @@ local function VisibleGroups()
     if #shown > 0 then groups[#groups + 1] = { title = group.title, phrases = shown } end
   end
   local mine = {}
-  for _, text in ipairs(settings.myPhrases) do mine[#mine + 1] = { label = text, own = text } end
+  for _, entry in ipairs(settings.myPhrases) do mine[#mine + 1] = { label = entry.text, own = entry } end
   if #mine > 0 then groups[#groups + 1] = { title = MINE, phrases = mine } end
   return groups
 end

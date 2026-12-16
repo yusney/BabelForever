@@ -103,7 +103,7 @@ end
 -- Own phrases section
 local ownTop = -144 - half * ROW - 12
 Text("GameFontNormal", LEFT, ownTop,
-  "Mis frases: escríbelas en español y se envían traducidas al inglés (necesita el programa abierto).")
+  "Mis frases: escríbelas en español; se traducen al inglés una vez (con el programa abierto) y quedan guardadas.")
 local input = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
 input.inputBox = true
 input:SetSize(420, 20)
@@ -122,9 +122,9 @@ local function RefreshOwn()
   local mine = ns.Settings().myPhrases
   for index = 1, MAX_OWN do
     local row = ownRows[index]
-    local text = mine[index]
-    if text then
-      row.label:SetText(text)
+    local entry = mine[index]
+    if entry then
+      row.label:SetText(entry.text .. "  |cff999999→ " .. (entry.en or "traduciendo…") .. "|r")
       row.label:Show()
       row:Show()
     else
@@ -164,12 +164,14 @@ local function AddOwn()
     return
   end
   for _, existing in ipairs(mine) do
-    if existing == text then
+    if existing.text == text then
       input:SetText("")
       return
     end
   end
-  mine[#mine + 1] = text
+  local entry = { text = text }
+  mine[#mine + 1] = entry
+  ns.Reply.TranslatePhrase(entry)
   input:SetText("")
   input:ClearFocus()
   RefreshOwn()
@@ -186,6 +188,9 @@ local function Refresh()
   RefreshOwn()
 end
 panel:SetScript("OnShow", Refresh)
+Options.Refresh = function()
+  if panel:IsShown() then Refresh() end
+end
 
 local category
 if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then

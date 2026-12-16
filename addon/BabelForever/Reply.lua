@@ -35,6 +35,12 @@ end
 
 -- The translation for a pending reply arrived.
 function Reply.Deliver(reply, text)
+  if reply.phrase then
+    reply.phrase.en = text
+    ns.Print("Frase lista: " .. reply.phrase.text .. " → " .. text)
+    if ns.Options then ns.Options.Refresh() end
+    return
+  end
   if ns.Settings().confirm then
     if awaiting then Reply.Failed(awaiting.reply, "llegó otra respuesta antes de tu /si") end
     awaiting = { reply = reply, text = text, expiry = GetTime() + CONFIRM_SECONDS }
@@ -50,15 +56,28 @@ function Reply.ClearAwaiting()
 end
 
 function Reply.Failed(reply, reason)
+  if reply.phrase then
+    ns.Print("No se pudo traducir tu frase «" .. reply.text .. "» (" .. reason
+      .. "). Con el programa abierto, haz clic en ella para intentarlo otra vez.")
+    return
+  end
   ns.Print("No se envió tu respuesta (" .. reason .. "). Tu texto: " .. reply.text)
 end
 
 -- Sends text through the program: it comes back translated (into lang, or English when nil)
--- and goes to chatType/target. Used by /en, /pt... and by the player's own phrases.
+-- and goes to chatType/target. Used by /en, /pt...
 function Reply.Start(chatType, target, text, lang)
   local id = ns.NextId()
   ns.Pixels.Enqueue(ns.Protocol.BuildReplyPayload(id, chatType, target, text, lang))
   ns.Receiver.Expect(id, { chatType = chatType, target = target, text = text })
+end
+
+-- Asks the program once for the English of one of the player's own phrases; the answer is saved
+-- in entry.en and nothing is sent. Later clicks send the saved text with no API call.
+function Reply.TranslatePhrase(entry)
+  local id = ns.NextId()
+  ns.Pixels.Enqueue(ns.Protocol.BuildReplyPayload(id, "PHRASE", nil, entry.text))
+  ns.Receiver.Expect(id, { chatType = "PHRASE", text = entry.text, phrase = entry })
 end
 
 local function StartReply(language, input)

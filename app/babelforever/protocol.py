@@ -32,6 +32,7 @@ LABELS = {
     "SAY": "Decir",
     "YELL": "Gritar",
     "CHANNEL": "Canal",
+    "PHRASE": "Frase",  # one of the player's own phrases, translated once and saved by the addon
 }
 
 

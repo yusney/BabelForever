@@ -40,7 +40,12 @@ function ns.Settings()
     if channels[key] == nil then channels[key] = true end
   end
   BabelForeverDB.hidden = BabelForeverDB.hidden or {}         -- built-in phrases hidden from the panel
-  BabelForeverDB.myPhrases = BabelForeverDB.myPhrases or {}   -- the player's own phrases (Spanish)
+  -- The player's own phrases: { text = Spanish, en = saved English translation (nil until it arrives) }.
+  local mine = BabelForeverDB.myPhrases or {}
+  BabelForeverDB.myPhrases = mine
+  for index, entry in ipairs(mine) do
+    if type(entry) == "string" then mine[index] = { text = entry } end
+  end
   return BabelForeverDB
 end
 
