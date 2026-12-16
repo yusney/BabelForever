@@ -81,8 +81,15 @@ for index, spec in ipairs(LANGUAGES) do
   languageChecks[#languageChecks + 1] = check
 end
 
+-- Abbreviations explained on mouse-over (Abbreviations.lua)
+local abbreviations = Check(LEFT, -116, "Explicar abreviaturas del chat al pasar el mouse (brb, oom, wts, sfk…)",
+  function(self)
+    ns.Settings().abbreviations = self:GetChecked() and true or false
+  end)
+abbreviations.abbreviationsCheck = true
+
 -- Built-in phrases section
-Text("GameFontNormal", LEFT, -124, "Frases del panel Frases (marca las que quieres ver):")
+Text("GameFontNormal", LEFT, -148, "Frases del panel Frases (marca las que quieres ver):")
 local phraseChecks = {}
 local builtIn = {}
 for _, group in ipairs(ns.PHRASE_GROUPS) do
@@ -92,7 +99,7 @@ local half = math.ceil(#builtIn / 2)
 for index, phrase in ipairs(builtIn) do
   local column = index <= half and 0 or 1
   local line = column == 0 and index - 1 or index - 1 - half
-  local check = Check(LEFT + column * COLUMN, -144 - line * ROW, phrase[1], function(self)
+  local check = Check(LEFT + column * COLUMN, -168 - line * ROW, phrase[1], function(self)
     ns.Settings().hidden[self.phraseKey] = not self:GetChecked() or nil
     Changed()
   end)
@@ -101,7 +108,7 @@ for index, phrase in ipairs(builtIn) do
 end
 
 -- Own phrases section
-local ownTop = -144 - half * ROW - 12
+local ownTop = -168 - half * ROW - 12
 Text("GameFontNormal", LEFT, ownTop,
   "Mis frases: escríbelas en español; se traducen al inglés una vez (con el programa abierto) y quedan guardadas.")
 local input = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
@@ -183,6 +190,7 @@ input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
 local function Refresh()
   RefreshLanguages()
+  abbreviations:SetChecked(ns.Settings().abbreviations ~= false)
   local hidden = ns.Settings().hidden
   for _, check in ipairs(phraseChecks) do check:SetChecked(not hidden[check.phraseKey]) end
   RefreshOwn()

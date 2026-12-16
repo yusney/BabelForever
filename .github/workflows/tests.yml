@@ -31,6 +31,8 @@ jobs:
         run: nvim -l tests/lua/test_protocol.lua
       - name: Lua tests (receiver)
         run: nvim -l tests/lua/test_receiver.lua
+      - name: Lua tests (abbreviations)
+        run: nvim -l tests/lua/test_abbrev.lua
       - name: Installer requirements
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xdotool xclip

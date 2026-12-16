@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: BabelForever
 ## Notes: Traductor de chat: muestra en español lo que otros escriben y responde en inglés con /en (o /pt, /fr, /de, /ru, /it, /es). Necesita el programa BabelForever.
-## Version: 0.6.2
+## Version: 0.7.0
 ## SavedVariables: BabelForeverDB
 Protocol.lua
 Core.lua
@@ -11,3 +11,4 @@ Reply.lua
 Bar.lua
 Phrases.lua
 Options.lua
+Abbreviations.lua

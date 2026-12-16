@@ -68,7 +68,7 @@ local function NewGame()
     return f
   end
   g.ns = {}
-  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases", "Options" }) do
+  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases", "Options", "Abbreviations" }) do
     assert(loadfile("addon/BabelForever/" .. name .. ".lua"))("BabelForever", g.ns)
   end
   local enqueue = g.ns.Pixels.Enqueue
@@ -422,6 +422,11 @@ do -- Options page (opciones-frases S1-S2, S6): registered in Options > AddOns, 
   g.slash("BABELFOREVER", "")
   check("help: points to the options page", g.printed("Opciones > AddOns > BabelForever"), true)
   check("no /babel idioma", g.printed("/babel idioma"), false)
+  local abbreviations = g.tagged("abbreviationsCheck")
+  check("abbreviations: on by default", abbreviations.checked, true)
+  abbreviations:SetChecked(false)
+  abbreviations.scripts.OnClick(abbreviations)
+  check("abbreviations: turned off", _G.BabelForeverDB.abbreviations, false)
 end
 
 do -- Phrases shown or hidden from the options page (S3)
