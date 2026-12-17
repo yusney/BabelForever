@@ -10,6 +10,7 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 - S5 The strip can be moved with the mouse and remembers its place; `subtitles = false` in config.toml turns it off.
 
 - S7 "si muevo la venta el suntitulo se queda donde estba ... que se vea una ventanita parecida el che dond se va a meter toda las traduciones" + "que se esconda sola cuando no hay mensajes": a chat-like box (last 8 lines) placed relative to the game window and following it; hidden after 30 s without a new translation.
+- S8 "al sintitulo pone un boto para cerraro en la esquina si ya lo lei y quero que salga no tener que esperar": a close mark in the top right corner hides the box at once and forgets the read lines.
 
 ## Tasks
 - T1 S2-S5 overlay module (pure line queue + Tk strip), config key, window wiring, tests, README — inline — done (see commit)
@@ -17,6 +18,7 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 
 - T3 S6 stop pasting incoming messages (injector + Core.lua), tests, README — inline — done
 - T4 S7 chat-like box following the game window — inline — done 791de9a, accepted in game
+- T5 S8 close mark — inline — branch feat/subtitulos-cerrar
 
 ## Log
 - L1 2026-12-17 "estaba en un grupo en una masmorra y la traducione ivan lenta demoraba en llega es tema de api"
@@ -26,3 +28,4 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 - L5 2026-12-17 "si lo sacamoasi no hace flata que se mustre en el chat" (also: yes to push and merge).
 - L6 2026-12-17 "tenemos un tema por ejemplo si muevo la venta el suntitulo se queda donde estba esto no podemos meterlo deltrpo del wow que se vea una ventanita parecida el che dond se va a meter toda las traduciones". Inside WoW would need the paste channel (the delay). User: "que se esconda sola cuando no hay mensajes". Found and fixed: X11 maps an override-redirect window at 0,0 if the geometry is set before mapping only.
 - L7 2026-12-17 user: "si, se movió con el juego y se escondió solo".
+- L8 2026-12-17 "al sintitulo pone un boto para cerraro en la esquina si ya lo lei y quero que salga no tener que esperar".

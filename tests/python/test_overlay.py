@@ -66,6 +66,13 @@ class SubtitlesTest(unittest.TestCase):
             self.assertFalse(self.subs.add(skipped))
         self.assertEqual(self.subs.visible(), [])
 
+    def test_closed_lines_are_not_shown_again(self):
+        self.subs.add(entry(translated="uno", sender="A"))
+        self.subs.dismiss()
+        self.assertEqual(self.subs.visible(), [])
+        self.subs.add(entry(translated="dos", sender="B"))
+        self.assertEqual(self.subs.visible(), ["[Grupo] B: dos"])
+
     def test_whisper_label(self):
         self.subs.add(entry(chat_type="WHISPER", sender="Bob", translated="hola"))
         self.assertEqual(self.subs.visible(), ["[Susurro] Bob: hola"])
@@ -128,6 +135,16 @@ class StripTest(unittest.TestCase):
         self.assertEqual(strip.text(), "[Grupo] Kara: ¿Vienes?")
         strip.show([], game_origin=(100, 50))
         self.root.update()
+        self.assertEqual(strip.window.state(), "withdrawn")
+
+    def test_close_button_calls_back(self):
+        closed = []
+        strip = overlay.Strip(self.root, self.path, on_close=lambda: closed.append(True))
+        strip.show(["línea"], game_origin=(0, 0))
+        self.root.update()
+        strip.close_button.event_generate("<ButtonRelease-1>")
+        self.root.update()
+        self.assertEqual(closed, [True])
         self.assertEqual(strip.window.state(), "withdrawn")
 
     def test_follows_the_game_window(self):

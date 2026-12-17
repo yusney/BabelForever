@@ -40,6 +40,11 @@ class Subtitles:
         self._last = self.clock()
         return True
 
+    def dismiss(self) -> None:
+        """The player closed the box: these lines were read, the next translation starts afresh."""
+        self._lines.clear()
+        self._last = float("-inf")
+
     def visible(self) -> list[str]:
         if self.clock() - self._last >= self.idle_seconds:
             return []
@@ -83,7 +88,7 @@ class Strip:
     Its place is kept relative to the game window's top left corner, so moving the game moves it too.
     """
 
-    def __init__(self, root, position_path: Path):
+    def __init__(self, root, position_path: Path, on_close=None):
         import tkinter as tk
         self.position_path = position_path
         self.window = tk.Toplevel(root)
@@ -96,8 +101,17 @@ class Strip:
             pass
         self.window.configure(bg="#000000")
         self.label = tk.Label(self.window, bg="#000000", fg="#ffffff", justify="left", anchor="nw",
-                              font=("TkDefaultFont", 11, "bold"), wraplength=WIDTH - 20, width=1, padx=10, pady=6)
+                              font=("TkDefaultFont", 11, "bold"), wraplength=WIDTH - 44, width=1,
+                              padx=10, pady=6)
         self.label.pack(fill="both", expand=True)
+        # Close mark in the top right corner: the player read the lines and wants the box gone.
+        self.on_close = on_close
+        self.close_button = tk.Label(self.window, text="✕", bg="#000000", fg="#bbbbbb", cursor="hand2",
+                                     font=("TkDefaultFont", 11, "bold"), padx=4, pady=0)
+        self.close_button.place(relx=1.0, x=-2, y=2, anchor="ne")
+        self.close_button.bind("<Enter>", lambda _e: self.close_button.configure(fg="#ffffff"))
+        self.close_button.bind("<Leave>", lambda _e: self.close_button.configure(fg="#bbbbbb"))
+        self.close_button.bind("<ButtonRelease-1>", self._close)
         self.relative = load_position(position_path) or OFFSET
         self.origin = (0, 0)
         _never_activate(self.window)
@@ -143,6 +157,13 @@ class Strip:
             self._placed = place
             self.label.update_idletasks()
             self.window.geometry(f"{WIDTH}x{self.label.winfo_reqheight()}+{place[0]}+{place[1]}")
+
+    def _close(self, _event=None) -> None:
+        self._lines = []
+        self._placed = None
+        self.window.withdraw()
+        if self.on_close is not None:
+            self.on_close()
 
     def _start_drag(self, event) -> None:
         x, y = self.place()
