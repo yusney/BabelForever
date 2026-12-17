@@ -71,18 +71,19 @@ Para **actualizar**, descarga el zip nuevo y ejecuta `instalar.ps1` otra vez (co
 
 ### Leer en español: subtítulos encima del juego
 
-Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán, ruso, italiano… el idioma se detecta solo) aparecen al momento en una franja oscura encima del juego, aunque estés peleando o caminando:
+Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán, ruso, italiano… el idioma se detecta solo) aparecen al momento en un recuadro oscuro, parecido al chat, encima del juego, aunque estés peleando o caminando:
 
 ```
 [Grupo] Kara: ¿vas a venir a la mazmorra?
 ```
 
 - Solo tú la ves. Los mensajes que ya están en español no se traducen.
-- Muestra las 3 últimas traducciones; cada una se borra sola a los 12 segundos y la franja desaparece cuando no hay nada.
-- Arrástrala con el ratón para cambiarla de sitio; la recuerda.
+- Muestra las 8 últimas traducciones. Se esconde solo cuando pasan 30 segundos sin mensajes nuevos, y vuelve a aparecer con el siguiente.
+- Va pegado al juego: si mueves la ventana del juego, el recuadro se mueve con ella.
+- Arrástralo con el ratón para cambiarlo de sitio; lo recuerda.
 - No toma el teclado: puedes seguir jugando.
 - También quedan todas en la ventana de BabelForever.
-- Para quitarla, pon `subtitles = false` en `config.toml` y vuelve a abrir el programa (las traducciones seguirán en la ventana del programa).
+- Para quitarlo, pon `subtitles = false` en `config.toml` y vuelve a abrir el programa (las traducciones seguirán en la ventana del programa).
 - Necesita el juego en modo **ventana** o **ventana completa**.
 
 ### Responder en inglés

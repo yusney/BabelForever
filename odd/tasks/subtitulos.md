@@ -9,11 +9,14 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 - S6 "si lo sacamoasi no hace flata que se mustre en el chat": incoming translations are no longer pasted into the chat; the addon no longer takes the keyboard for them (only for replies and own phrases). The /babel recv manual MSG path stays.
 - S5 The strip can be moved with the mouse and remembers its place; `subtitles = false` in config.toml turns it off.
 
+- S7 "si muevo la venta el suntitulo se queda donde estba ... que se vea una ventanita parecida el che dond se va a meter toda las traduciones" + "que se esconda sola cuando no hay mensajes": a chat-like box (last 8 lines) placed relative to the game window and following it; hidden after 30 s without a new translation.
+
 ## Tasks
 - T1 S2-S5 overlay module (pure line queue + Tk strip), config key, window wiring, tests, README — inline — done (see commit)
 - T2 S2-S4 acceptance on Linux — user — done (screenshot 2026-12-17: strip over WoW, chat paste still arrives)
 
 - T3 S6 stop pasting incoming messages (injector + Core.lua), tests, README — inline — done
+- T4 S7 chat-like box following the game window — inline — branch feat/subtitulos-chat
 
 ## Log
 - L1 2026-12-17 "estaba en un grupo en una masmorra y la traducione ivan lenta demoraba en llega es tema de api"
@@ -21,3 +24,4 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 - L3 Strip rendered on the real X11 desktop (screenshot): three lines, dark background. Default place moved over the game window (first screenshot put it at x=1560, between monitors). Suite OK incl. Tk strip test.
 - L4 2026-12-17 user screenshot: "[Susurro] Don Duque: ¿Vienes al dungeon?" shown in the strip over the game at its default place; chat also got "[ES] [Susurro] ...". Dungeon test under combat still to be seen in normal play.
 - L5 2026-12-17 "si lo sacamoasi no hace flata que se mustre en el chat" (also: yes to push and merge).
+- L6 2026-12-17 "tenemos un tema por ejemplo si muevo la venta el suntitulo se queda donde estba esto no podemos meterlo deltrpo del wow que se vea una ventanita parecida el che dond se va a meter toda las traduciones". Inside WoW would need the paste channel (the delay). User: "que se esconda sola cuando no hay mensajes". Found and fixed: X11 maps an override-redirect window at 0,0 if the geometry is set before mapping only.

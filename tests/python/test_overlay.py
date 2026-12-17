@@ -26,25 +26,38 @@ class Clock:
 
 
 class SubtitlesTest(unittest.TestCase):
+    """A chat-like box: the last 8 translations; hidden after 30 s without a new one."""
+
     def setUp(self):
         self.clock = Clock()
-        self.subs = overlay.Subtitles(max_lines=3, seconds=10, clock=self.clock)
+        self.subs = overlay.Subtitles(max_lines=8, idle_seconds=30, clock=self.clock)
 
     def test_translation_line(self):
         self.assertTrue(self.subs.add(entry()))
         self.assertEqual(self.subs.visible(), ["[Grupo] Kara: ¿Vienes?"])
 
-    def test_lines_expire(self):
+    def test_hidden_after_a_while_without_messages(self):
         self.subs.add(entry())
-        self.clock.now = 9.9
+        self.clock.now = 29.9
         self.assertEqual(len(self.subs.visible()), 1)
-        self.clock.now = 10.1
+        self.clock.now = 30.1
         self.assertEqual(self.subs.visible(), [])
 
-    def test_at_most_three_lines_newest_last(self):
-        for n in range(5):
+    def test_new_message_shows_the_earlier_ones_again_like_a_chat(self):
+        self.subs.add(entry(translated="uno", sender="A"))
+        self.clock.now = 40
+        self.assertEqual(self.subs.visible(), [])
+        self.subs.add(entry(translated="dos", sender="B"))
+        self.assertEqual(self.subs.visible(), ["[Grupo] A: uno", "[Grupo] B: dos"])
+        self.clock.now = 65  # 25 s after the last one: all still there
+        self.assertEqual(len(self.subs.visible()), 2)
+
+    def test_at_most_eight_lines_newest_last(self):
+        for n in range(10):
             self.subs.add(entry(translated=f"línea {n}", sender=f"P{n}"))
-        self.assertEqual(self.subs.visible(), ["[Grupo] P2: línea 2", "[Grupo] P3: línea 3", "[Grupo] P4: línea 4"])
+        lines = self.subs.visible()
+        self.assertEqual(len(lines), 8)
+        self.assertEqual((lines[0], lines[-1]), ("[Grupo] P2: línea 2", "[Grupo] P9: línea 9"))
 
     def test_nothing_to_show(self):
         reply = pipeline.Entry(protocol.Reply(2, "WHISPER", "Kara", "vale"),
@@ -63,8 +76,8 @@ class PositionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "sub" / "subtitulos"
             self.assertIsNone(overlay.load_position(path))
-            overlay.save_position(path, 120, 45)
-            self.assertEqual(overlay.load_position(path), (120, 45))
+            overlay.save_position(path, 120, -45)
+            self.assertEqual(overlay.load_position(path), (120, -45))
 
     def test_bad_file_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,25 +107,55 @@ def _display():
 
 @unittest.skipUnless(_display(), "needs a display")
 class StripTest(unittest.TestCase):
-    def test_shown_with_lines_hidden_when_empty(self):
+    def setUp(self):
         import tkinter as tk
-        root = tk.Tk()
-        root.withdraw()
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                strip = overlay.Strip(root, pathlib.Path(tmp) / "subtitulos", game_origin=lambda: (100, 50))
-                self.assertEqual(strip.window.state(), "withdrawn")
-                strip.show(["[Grupo] Kara: ¿Vienes?"])
-                root.update()
-                self.assertEqual(strip.window.state(), "normal")
-                self.assertTrue(strip.window.overrideredirect())
-                self.assertEqual(strip.text(), "[Grupo] Kara: ¿Vienes?")
-                self.assertEqual((strip.x, strip.y), (160, 190))  # over the game window
-                strip.show([])
-                root.update()
-                self.assertEqual(strip.window.state(), "withdrawn")
-        finally:
-            root.destroy()
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = pathlib.Path(self.tmp.name) / "subtitulos"
+
+    def tearDown(self):
+        self.root.destroy()
+        self.tmp.cleanup()
+
+    def test_shown_with_lines_hidden_when_empty(self):
+        strip = overlay.Strip(self.root, self.path)
+        self.assertEqual(strip.window.state(), "withdrawn")
+        strip.show(["[Grupo] Kara: ¿Vienes?"], game_origin=(100, 50))
+        self.root.update()
+        self.assertEqual(strip.window.state(), "normal")
+        self.assertTrue(strip.window.overrideredirect())
+        self.assertEqual(strip.text(), "[Grupo] Kara: ¿Vienes?")
+        strip.show([], game_origin=(100, 50))
+        self.root.update()
+        self.assertEqual(strip.window.state(), "withdrawn")
+
+    def test_follows_the_game_window(self):
+        strip = overlay.Strip(self.root, self.path)
+        strip.show(["línea"], game_origin=(100, 50))
+        self.assertEqual(strip.place(), (100 + overlay.OFFSET[0], 50 + overlay.OFFSET[1]))
+        self.root.update()
+        self.assertEqual((strip.window.winfo_x(), strip.window.winfo_y()), strip.place())  # really there
+        strip.show(["línea"], game_origin=(400, 300))  # the player moved the game window
+        self.assertEqual(strip.place(), (400 + overlay.OFFSET[0], 300 + overlay.OFFSET[1]))
+
+    def test_drag_is_saved_relative_to_the_game(self):
+        strip = overlay.Strip(self.root, self.path)
+        strip.show(["línea"], game_origin=(100, 50))
+        x, y = strip.place()
+        strip._start_drag(Event(x + 5, y + 5))
+        strip._drag_to(Event(x + 5 + 30, y + 5 - 20))
+        strip._end_drag(None)
+        rel = (overlay.OFFSET[0] + 30, overlay.OFFSET[1] - 20)
+        self.assertEqual(overlay.load_position(self.path), rel)
+        again = overlay.Strip(self.root, self.path)
+        again.show(["línea"], game_origin=(0, 0))
+        self.assertEqual(again.place(), rel)
+
+
+class Event:
+    def __init__(self, x_root, y_root):
+        self.x_root, self.y_root = x_root, y_root
 
 
 if __name__ == "__main__":

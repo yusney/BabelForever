@@ -13,38 +13,37 @@ from pathlib import Path
 
 from . import pipeline, protocol
 
-MAX_LINES = 3
-LINE_SECONDS = 12.0
-WIDTH = 720
-OFFSET = (60, 140)  # from the game window's top left corner
-
-
-def _game_origin() -> tuple[int, int]:
-    from . import capture
-    return capture.game_window_origin()
+MAX_LINES = 8
+IDLE_SECONDS = 30.0
+WIDTH = 520
+OFFSET = (20, 140)  # default place, from the game window's top left corner
 
 
 class Subtitles:
-    """The last translations to show, each for `seconds`, at most `max_lines`, newest last."""
+    """A chat-like box: the last `max_lines` translations, newest last.
 
-    def __init__(self, max_lines: int = MAX_LINES, seconds: float = LINE_SECONDS, clock=time.monotonic):
-        self.seconds, self.clock = seconds, clock
-        self._lines: deque[tuple[float, str]] = deque(maxlen=max_lines)
+    It is hidden once `idle_seconds` pass without a new translation; the next one shows the
+    earlier lines again, as a chat would.
+    """
+
+    def __init__(self, max_lines: int = MAX_LINES, idle_seconds: float = IDLE_SECONDS, clock=time.monotonic):
+        self.idle_seconds, self.clock = idle_seconds, clock
+        self._lines: deque[str] = deque(maxlen=max_lines)
+        self._last = float("-inf")
 
     def add(self, entry: pipeline.Entry) -> bool:
         """Adds a received message's translation; False when there is nothing to show."""
         msg, tr = entry.message, entry.translation
         if not isinstance(msg, protocol.Message) or tr is None or tr.already_own:
             return False
-        line = f"[{protocol.label(msg.chat_type)}] {msg.sender}: {' '.join(tr.text.split())}"
-        self._lines.append((self.clock() + self.seconds, line))
+        self._lines.append(f"[{protocol.label(msg.chat_type)}] {msg.sender}: {' '.join(tr.text.split())}")
+        self._last = self.clock()
         return True
 
     def visible(self) -> list[str]:
-        now = self.clock()
-        while self._lines and self._lines[0][0] <= now:
-            self._lines.popleft()
-        return [line for _, line in self._lines]
+        if self.clock() - self._last >= self.idle_seconds:
+            return []
+        return list(self._lines)
 
 
 def load_position(path: Path) -> tuple[int, int] | None:
@@ -79,28 +78,31 @@ def _never_activate(window) -> None:
 
 
 class Strip:
-    """Borderless, always-on-top strip; drag it with the mouse to move it."""
+    """Borderless, always-on-top box that moves with the game window; drag it to place it.
 
-    def __init__(self, root, position_path: Path, game_origin=None):
+    Its place is kept relative to the game window's top left corner, so moving the game moves it too.
+    """
+
+    def __init__(self, root, position_path: Path):
         import tkinter as tk
         self.position_path = position_path
-        self.game_origin = game_origin or _game_origin
         self.window = tk.Toplevel(root)
         self.window.withdraw()
         self.window.overrideredirect(True)
         self.window.attributes("-topmost", True)
         try:
-            self.window.attributes("-alpha", 0.85)
+            self.window.attributes("-alpha", 0.8)
         except tk.TclError:
             pass
         self.window.configure(bg="#000000")
-        self.label = tk.Label(self.window, bg="#000000", fg="#ffffff", justify="left", anchor="w",
-                              font=("TkDefaultFont", 13, "bold"), wraplength=WIDTH - 24, padx=12, pady=6)
+        self.label = tk.Label(self.window, bg="#000000", fg="#ffffff", justify="left", anchor="nw",
+                              font=("TkDefaultFont", 11, "bold"), wraplength=WIDTH - 20, width=1, padx=10, pady=6)
         self.label.pack(fill="both", expand=True)
-        # Not saved yet: placed over the game window the first time it shows (the game may open later).
-        self.x, self.y = load_position(position_path) or (None, None)
+        self.relative = load_position(position_path) or OFFSET
+        self.origin = (0, 0)
         _never_activate(self.window)
         self._lines: list[str] = []
+        self._placed: tuple[int, int] | None = None
         self._drag = None
         for widget in (self.window, self.label):
             widget.bind("<ButtonPress-1>", self._start_drag)
@@ -110,39 +112,50 @@ class Strip:
     def text(self) -> str:
         return self.label.cget("text")
 
-    def show(self, lines: list[str]) -> None:
-        """Shows these lines (hides the strip when there are none) and keeps it above the game."""
+    def place(self) -> tuple[int, int]:
+        return self.origin[0] + self.relative[0], self.origin[1] + self.relative[1]
+
+    def show(self, lines: list[str], game_origin: tuple[int, int] | None) -> None:
+        """Shows these lines next to the game (hides the box when there are none) and keeps it on top."""
+        if game_origin is not None:
+            self.origin = game_origin
         if lines != self._lines:
             self._lines = list(lines)
             self.label.configure(text="\n".join(lines))
+            self._placed = None  # the height follows the number of lines
             if lines:
-                if self.x is None:
-                    self.x, self.y = self._default_place()
-                self.window.deiconify()
-                self.window.geometry(f"+{self.x}+{self.y}")
+                if self.window.state() == "withdrawn":
+                    # X11 maps an override-redirect window at 0,0: place it before and again after mapping.
+                    self._move()
+                    self.window.deiconify()
+                    self.window.update_idletasks()
+                    self._placed = None
             else:
                 self.window.withdraw()
+                self._placed = None
         if lines:
+            self._move()
             self.window.lift()
 
-    def _default_place(self) -> tuple[int, int]:
-        """Near the top left corner of the game window, below the chat-free top area."""
-        try:
-            gx, gy = self.game_origin()
-            return gx + OFFSET[0], gy + OFFSET[1]
-        except Exception:  # noqa: BLE001 - no game window yet: top left of the screen
-            return OFFSET
+    def _move(self) -> None:
+        place = self.place()
+        if place != self._placed:
+            self._placed = place
+            self.label.update_idletasks()
+            self.window.geometry(f"{WIDTH}x{self.label.winfo_reqheight()}+{place[0]}+{place[1]}")
 
     def _start_drag(self, event) -> None:
-        self._drag = (event.x_root - self.x, event.y_root - self.y)
+        x, y = self.place()
+        self._drag = (event.x_root - x, event.y_root - y)
 
     def _drag_to(self, event) -> None:
         if self._drag is None:
             return
-        self.x, self.y = event.x_root - self._drag[0], event.y_root - self._drag[1]
-        self.window.geometry(f"+{self.x}+{self.y}")
+        x, y = event.x_root - self._drag[0], event.y_root - self._drag[1]
+        self.relative = (x - self.origin[0], y - self.origin[1])
+        self._move()
 
     def _end_drag(self, _event) -> None:
         if self._drag is not None:
             self._drag = None
-            save_position(self.position_path, self.x, self.y)
+            save_position(self.position_path, *self.relative)

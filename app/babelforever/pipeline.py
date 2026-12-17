@@ -70,6 +70,7 @@ class Pipeline:
         self._pending: queue.Queue[tuple[protocol.Message, float]] = queue.Queue()
         self._ready_seen_at = float("-inf")
         self._last_frame_ready = False
+        self.game_origin: tuple[int, int] | None = None  # game window position, refreshed every 2 s
 
     def start(self) -> None:
         threading.Thread(target=self._capture_loop, name="capture", daemon=True).start()
@@ -107,6 +108,7 @@ class Pipeline:
                     origin = capture.game_window_origin()
                 except capture.GameWindowNotFound:
                     origin = None
+                self.game_origin = origin
                 if connected is not (origin is not None):
                     connected = origin is not None
                     self.on_status("Conectado al juego." if connected
