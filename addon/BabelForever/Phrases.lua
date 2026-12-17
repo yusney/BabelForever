@@ -2,7 +2,9 @@
 -- A built-in phrase sends its English text at once (no program, no API). The player's own phrases
 -- (written in Spanish on the options page) are translated once by the program and saved; a click
 -- sends the saved English at once, so the send always happens inside the click.
--- Either goes to the chat the player is on; the options page hides the phrases the player does not want.
+-- A row on top of the panel says where it goes: Auto (raid, instance group or party) unless the player
+-- picks another place; the choice lasts until the panel closes. The chat box's remembered channel is not
+-- read: it stays on say or an old whisper while the box is closed. The options page hides unwanted phrases.
 local _, ns = ...
 
 local GROUPS = {
@@ -36,10 +38,8 @@ local GROUPS = {
 }
 ns.PHRASE_GROUPS = GROUPS
 local MINE = "Mis frases"
-local ROW_HEIGHT, COLUMN_WIDTH, PADDING = 16, 180, 8
--- Chat types a phrase can go to; WHISPER and CHANNEL also need the chat box's target.
-local CHAT_TYPES = { SAY = true, YELL = true, PARTY = true, RAID = true, GUILD = true, OFFICER = true,
-  INSTANCE_CHAT = true, WHISPER = "tellTarget", CHANNEL = "channelTarget" }
+local ROW_HEIGHT, COLUMN_WIDTH, PADDING = 16, 195, 8
+local HEADER = ROW_HEIGHT + 6
 
 -- Raid first, then an instance-only group (dungeon finder), then the party.
 local function GroupChannel()
@@ -51,33 +51,58 @@ local function GroupChannel()
   return nil
 end
 
-local function ChatBox()
-  local util = ChatFrameUtil or {}
-  local getters = { util.GetActiveWindow, ChatEdit_GetActiveWindow, util.GetLastActiveWindow,
-    ChatEdit_GetLastActiveWindow }
-  for _, get in ipairs(getters) do
-    local box = type(get) == "function" and get()
-    if box then return box end
+local function PartyChannel()
+  local channel = GroupChannel()
+  if channel == "RAID" then return "PARTY" end -- a raid member's own subgroup
+  return channel
+end
+
+local function ShortName(name)
+  name = (name or ""):match("^[^-]+") or ""
+  if #name > 8 then name = name:sub(1, 7) .. "…" end
+  return name
+end
+
+-- Destinations on the "Enviar a" row: resolve() gives chatType, target or nil, why.
+local DESTINATIONS = {
+  { key = "AUTO", label = "Auto", width = 34, resolve = function()
+    local channel = GroupChannel()
+    if channel then return channel end
+    return nil, "No estás en ningún grupo. Elige otro destino en «Enviar a», arriba del panel."
+  end },
+  { key = "PARTY", label = "Grupo", width = 40, resolve = function()
+    local channel = PartyChannel()
+    if channel then return channel end
+    return nil, "No estás en un grupo."
+  end },
+  { key = "RAID", label = "Banda", width = 40, resolve = function()
+    if IsInRaid() then return "RAID" end
+    return nil, "No estás en una banda."
+  end },
+  { key = "GUILD", label = "Hermandad", width = 62, resolve = function()
+    if IsInGuild and not IsInGuild() then return nil, "No estás en una hermandad." end
+    return "GUILD"
+  end },
+  { key = "WHISPER", label = "Susurro", width = 92, resolve = function()
+    local target = ns.LastWhisperTarget()
+    if target then return "WHISPER", target end
+    return nil, "Nadie te ha susurrado todavía."
+  end },
+  { key = "SAY", label = "Decir", width = 36, resolve = function() return "SAY" end },
+}
+local chosen = DESTINATIONS[1]
+local destButtons = {}
+
+local function PaintDestinations()
+  for _, item in ipairs(destButtons) do
+    local destination = item.destination
+    local label = destination.label
+    if destination.key == "WHISPER" and ns.LastWhisperTarget() then
+      label = label .. " (" .. ShortName(ns.LastWhisperTarget()) .. ")"
+    end
+    local color = destination == chosen and "|cffffd100" or "|cff9d9d9d"
+    item:SetText(color .. label .. "|r")
   end
-  return DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox
-end
-
--- The chat the player is on (chat box channel), or nil when the chat box says nothing usable.
-local function CurrentChat()
-  local box = ChatBox()
-  local chatType = box and box.GetAttribute and box:GetAttribute("chatType")
-  local needs = chatType and CHAT_TYPES[chatType]
-  if not needs then return nil end
-  if needs == true then return chatType end
-  local target = box:GetAttribute(needs)
-  if target == nil or target == "" then return nil end
-  return chatType, target
-end
-
-local function Destination()
-  local chatType, target = CurrentChat()
-  if chatType then return chatType, target end
-  return GroupChannel()
 end
 
 local panel = CreateFrame("Frame", "BabelForeverPhrases", UIParent)
@@ -90,9 +115,9 @@ table.insert(UISpecialFrames, "BabelForeverPhrases") -- Esc closes it
 
 local function Send(row)
   panel:Hide()
-  local chatType, target = Destination()
+  local chatType, target = chosen.resolve()
   if not chatType then
-    ns.Print("No sé a qué chat enviarla: abre el chat en el canal que quieras o únete a un grupo.")
+    ns.Print(target)
     return
   end
   local text = row.phrase
@@ -108,6 +133,32 @@ local function Send(row)
 end
 
 local titles, rows = {}, {}
+
+local destLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+destLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", PADDING, -PADDING - 2)
+destLabel:SetText("Enviar a:")
+local destX = PADDING + 52
+for _, destination in ipairs(DESTINATIONS) do
+  local item = CreateFrame("Button", nil, panel)
+  item:SetSize(destination.width, ROW_HEIGHT)
+  item:SetPoint("TOPLEFT", panel, "TOPLEFT", destX, -PADDING)
+  item:SetNormalFontObject("GameFontHighlightSmall")
+  item.destination, item.destKey = destination, destination.key
+  local highlight = item:CreateTexture(nil, "HIGHLIGHT")
+  highlight:SetAllPoints()
+  highlight:SetColorTexture(1, 1, 1, 0.15)
+  item:SetScript("OnClick", function(self)
+    local chatType, why = self.destination.resolve()
+    if not chatType and self.destination.key ~= "AUTO" then
+      ns.Print(why)
+      return
+    end
+    chosen = self.destination
+    PaintDestinations()
+  end)
+  destButtons[#destButtons + 1] = item
+  destX = destX + destination.width + 4
+end
 
 local function Title(index)
   local title = titles[index]
@@ -174,7 +225,7 @@ function Phrases.Rebuild()
   local groups = VisibleGroups()
   local half = math.ceil(#groups / 2)
   local nextTitle, nextRow, tallest = 1, 1, 0
-  local y = { -PADDING, -PADDING }
+  local y = { -PADDING - HEADER, -PADDING - HEADER }
   for index, group in ipairs(groups) do
     local column = index <= half and 1 or 2
     local title = Title(nextTitle)
@@ -211,13 +262,15 @@ button:SetScript("OnClick", function()
   if panel:IsShown() then
     panel:Hide()
   else
+    chosen = DESTINATIONS[1]
+    PaintDestinations()
     Phrases.Rebuild()
     panel:Show()
   end
 end)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
-  GameTooltip:SetText("BabelForever: frases rápidas. Se envían al chat en el que estás.")
+  GameTooltip:SetText("BabelForever: frases rápidas. Se envían a tu grupo, o a donde elijas en «Enviar a».")
   GameTooltip:Show()
 end)
 button:SetScript("OnLeave", function() GameTooltip:Hide() end)

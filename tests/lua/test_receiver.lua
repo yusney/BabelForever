@@ -519,28 +519,54 @@ do -- Own phrases saved by 0.6.x as plain strings still load
   check("legacy: converted", g.ns.Settings().myPhrases[1].text, "vieja frase")
 end
 
-do -- A phrase goes to the chat the player is on (S5)
+do -- Where a phrase goes (S5): a "Enviar a" row on the panel, Auto by default; the chat box is not read
   local g = NewGame()
-  g.chatBox = { chatType = "GUILD" }
+  local function choose(key) local b = g.tagged("destKey", key); b.scripts.OnClick(b) end
+  g.group = true
+  g.chatBox = { chatType = "SAY" } -- sticky chat box channel must not matter
   g.click("Frases")
+  check("dest: row on the panel", g.tagged("destKey", "AUTO") ~= nil, true)
+  for _, key in ipairs({ "PARTY", "RAID", "GUILD", "WHISPER", "SAY" }) do
+    check("dest: option " .. key, g.tagged("destKey", key) ~= nil, true)
+  end
   g.click("Listo")
-  check("chat: guild", g.sent[1] and (g.sent[1].text .. "/" .. g.sent[1].chatType), "ready/GUILD")
-  g.chatBox = { chatType = "WHISPER", tellTarget = "Kara" }
+  check("dest auto: party, not the sticky say", g.sent[1] and (g.sent[1].text .. "/" .. g.sent[1].chatType), "ready/PARTY")
+  g.chatBox = { chatType = "WHISPER", tellTarget = "Kara" } -- stale whisper target must not matter
   g.click("Frases")
   g.click("Gracias")
-  check("chat: whisper target", g.sent[2] and (g.sent[2].chatType .. "/" .. tostring(g.sent[2].target)), "WHISPER/Kara")
-  g.chatBox = { chatType = "CHANNEL", channelTarget = 2 }
+  check("dest auto: no stale whisper", g.sent[2] and (g.sent[2].chatType .. "/" .. tostring(g.sent[2].target)), "PARTY/nil")
+  g.click("Frases")
+  choose("GUILD")
+  g.click("Gracias")
+  check("dest: guild chosen", g.sent[3] and g.sent[3].chatType, "GUILD")
   g.click("Frases")
   g.click("Gracias")
-  check("chat: channel number", g.sent[3] and (g.sent[3].chatType .. "/" .. tostring(g.sent[3].target)), "CHANNEL/2")
-  g.chatBox = { chatType = "SAY" }
+  check("dest: back to auto when reopened", g.sent[4] and g.sent[4].chatType, "PARTY")
+  g.click("Frases")
+  choose("SAY")
+  g.click("Gracias")
+  check("dest: say only when chosen", g.sent[5] and g.sent[5].chatType, "SAY")
+  g.click("Frases")
+  choose("WHISPER")
+  check("dest: no whisperer yet", g.printed("Nadie te ha susurrado"), true)
+  g.click("Gracias")
+  check("dest: whisper refused, auto kept", g.sent[6] and g.sent[6].chatType, "PARTY")
+  g.whisper("hi", "Kara-Mograine")
+  g.click("Frases")
+  check("dest: whisper shows the name", g.tagged("destKey", "WHISPER").text:find("Kara", 1, true) ~= nil, true)
+  choose("WHISPER")
+  g.click("Gracias")
+  check("dest: whisper to the last whisperer", g.sent[7] and (g.sent[7].chatType .. "/" .. tostring(g.sent[7].target)), "WHISPER/Kara-Mograine")
+  g.click("Frases")
+  choose("RAID")
+  check("dest: raid explains", g.printed("No estás en una banda"), true)
+  g.click("Gracias")
+  check("dest: raid refused outside a raid, auto kept", g.sent[8] and g.sent[8].chatType, "PARTY")
+  g.group = false
   g.click("Frases")
   g.click("Gracias")
-  check("chat: say", g.sent[4] and g.sent[4].chatType, "SAY")
-  g.chatBox = { chatType = "WHISPER" } -- no target: falls back to the group rule
-  g.click("Frases")
-  g.click("Gracias")
-  check("chat: whisper without target, no group", #g.sent, 4)
+  check("dest auto: no group sends nothing", #g.sent, 8)
+  check("dest auto: explains the choice", g.printed("Enviar a"), true)
 end
 
 print(string.format("%d/%d receiver checks passed", total - failures, total))
