@@ -1,6 +1,8 @@
 -- Receiver: invisible EditBox where the program pastes translations (phase 3 S2, S3).
 -- It takes keyboard focus only while translations are pending and the player is idle:
--- not typing in another box, not in combat, not moving. Any key the player types releases it.
+-- not typing in another box, not in combat, not moving. Any key the player presses releases it.
+-- Fast reply (respuesta-rapida): for FAST_SECONDS right after an /en the player was typing anyway, so it
+-- takes the keyboard even in combat or moving; without the paste by then it waits for calm as before.
 local _, ns = ...
 
 local Receiver = {}
@@ -12,6 +14,9 @@ local RETRY_DELAY = 2       -- seconds after the player interrupts
 local PAUSE_AFTER = 2       -- consecutive empty timeouts before pausing (program not running?)
 local PAUSE_SECONDS = 60
 local PREFIX = "BF1|"
+local FAST_SECONDS = 2      -- after an /en reply: focus even in combat, for this long at most
+-- Keys that never release the focus: the program's Ctrl+V, and Enter/Escape (their own scripts handle them).
+local KEPT_KEYS = { LCTRL = true, RCTRL = true, CTRL = true, ENTER = true, ESCAPE = true }
 
 local pending = {}          -- id -> { expiry, reply = nil | { chatType, target, text } }
 local focused = false
@@ -21,6 +26,8 @@ local retryAt = 0
 local pausedUntil = 0
 local emptyTimeouts = 0
 local manualUntil = 0
+local fastUntil = 0
+local fastFocus = false     -- focused by the fast reply rule (in combat or moving)
 
 local box = CreateFrame("EditBox", "BabelForeverReceiver", UIParent)
 box:SetSize(200, 20)
@@ -44,8 +51,9 @@ local function Release()
   ns.Pixels.SetIdlePayload(nil)
 end
 
-local function Focus(now)
+local function Focus(now, fast)
   focused = true
+  fastFocus = fast or false
   received = 0
   lastActivity = now
   box:Show()
@@ -54,8 +62,12 @@ local function Focus(now)
   ns.Pixels.SetIdlePayload(ns.Protocol.BuildReadyPayload(received))
 end
 
+local function Calm()
+  return not InCombatLockdown() and not IsPlayerMoving()
+end
+
 local function PlayerIsIdle()
-  return GetCurrentKeyBoardFocus() == nil and not InCombatLockdown() and not IsPlayerMoving()
+  return GetCurrentKeyBoardFocus() == nil and Calm()
 end
 
 local function OpenChat()
@@ -65,6 +77,7 @@ end
 
 local function Interrupt(openChat)
   Release()
+  fastUntil = 0
   retryAt = GetTime() + RETRY_DELAY
   if openChat then OpenChat() end
 end
@@ -124,6 +137,14 @@ end)
 
 box:SetScript("OnEscapePressed", function() Interrupt(false) end)
 
+-- Keys that type nothing (F1, arrows, Shift...) also mean the player wants the keyboard back.
+box:SetScript("OnKeyDown", function(_, key)
+  if not focused or GetTime() < manualUntil or KEPT_KEYS[key] then return end
+  if key == "V" and IsControlKeyDown() then return end -- the program's paste
+  ns.Debug("Has pulsado una tecla: suelto el teclado.")
+  Interrupt(false)
+end)
+
 box:SetScript("OnEnterPressed", function(self)
   local msg = ns.Protocol.ParsePaste(self:GetText())
   if msg then
@@ -143,6 +164,13 @@ local function Tick()
   end
   if focused then
     if now < manualUntil then return end
+    if fastFocus and now >= fastUntil then
+      fastFocus = false
+      if not Calm() then -- the fast window is over: back to waiting for calm
+        Release()
+        return
+      end
+    end
     if not HasPending() then
       Release()
     elseif now - lastActivity > WAIT_TIMEOUT then
@@ -157,8 +185,12 @@ local function Tick()
       end
       retryAt = now + RETRY_DELAY
     end
-  elseif HasPending() and now >= retryAt and now >= pausedUntil and PlayerIsIdle() then
-    Focus(now)
+  elseif HasPending() and now >= retryAt and now >= pausedUntil then
+    if PlayerIsIdle() then
+      Focus(now, false)
+    elseif now < fastUntil and GetCurrentKeyBoardFocus() == nil then
+      Focus(now, true)
+    end
   end
 end
 
@@ -169,15 +201,17 @@ combat:RegisterEvent("PLAYER_REGEN_DISABLED")
 combat:SetScript("OnEvent", function() Release() end)
 
 -- Called for each frame painted to the program; reply is set for the player's own /en text.
+-- An /en reply (not an own phrase being translated) opens the fast window.
 function Receiver.Expect(id, reply)
   pending[id] = { expiry = GetTime() + PENDING_TTL, reply = reply }
+  if reply and reply.chatType ~= "PHRASE" then fastUntil = GetTime() + FAST_SECONDS end
 end
 
 -- /babel recv: manual focus for tests, accepts any MSG paste.
 function Receiver.OpenManual(seconds)
   local now = GetTime()
   manualUntil = now + seconds
-  if not focused then Focus(now) end
+  if not focused then Focus(now, false) end
   C_Timer.After(seconds, function()
     if GetTime() >= manualUntil then Release() end
   end)

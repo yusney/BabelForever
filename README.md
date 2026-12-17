@@ -168,7 +168,7 @@ Empieza siempre por el diagnóstico (en Windows, si la ventana muestra un error,
 
 - Linux con X11 y Windows. Wayland todavía no funciona. La versión de Windows aún no se ha probado con el juego.
 - Durante un combate contra un jefe, el juego puede bloquear los mensajes que envían los addons (`/en` y **Frases**).
-- Para enviar tus respuestas (`/en`…) y traducir tus frases, el addon toma el teclado un instante. Nunca lo hace mientras escribes en el chat, estás en combate o te mueves: espera a que termines.
+- Para enviar tus respuestas (`/en`…) y traducir tus frases, el addon toma el teclado un instante. Nunca lo hace mientras escribes en el chat. Justo después de un `/en` lo toma aunque estés en combate o moviéndote, como mucho 2 segundos, para que la respuesta salga al momento; si en ese tiempo no llega la traducción, espera a que estés tranquilo. Cualquier tecla que pulses le quita el teclado al instante (esa tecla se pierde: vuelve a pulsarla).
 
 ## Para desarrolladores
 

@@ -17,6 +17,7 @@ local function NewGame()
   _G.C_Timer = { NewTicker = function(_, fn) ticker = fn end, After = function() end }
   _G.GetCurrentKeyBoardFocus = function() return g.kb end
   _G.InCombatLockdown = function() return g.combat end
+  _G.IsControlKeyDown = function() return false end
   _G.IsPlayerMoving = function() return g.moving end
   _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, line) g.lines[#g.lines + 1] = line end }
   _G.ChatFontNormal, _G.ChatTypeInfo, _G.SlashCmdList = {}, {}, {}
@@ -184,19 +185,82 @@ do -- the player types: release at once, no line, retried later
   check("typing: retried after delay", g.kb, g.box)
 end
 
-do -- never in combat or while moving or typing elsewhere
+do -- never in combat or while moving or typing elsewhere, except the fast window right after an /en
   local g = NewGame()
   g.now = 1
   g.combat = true
   g.slash("BABELFOREVEREN", "g hi")
+  g.advance(2.5)
+  check("combat: fast window over, released", g.kb, nil)
   g.advance(1)
-  check("combat: no focus", g.kb, nil)
+  check("combat: no focus after the fast window", g.kb, nil)
   g.combat, g.moving = false, true
   g.advance(1)
   check("moving: no focus", g.kb, nil)
   g.moving, g.kb = false, "chat"
   g.advance(1)
   check("typing elsewhere: chat keeps focus", g.kb, "chat")
+end
+
+do -- Fast reply (respuesta-rapida): right after an /en, take the keyboard even in combat, 2 s at most
+  local g = NewGame()
+  g.now = 1
+  g.combat, g.moving = true, true
+  g.slash("BABELFOREVEREN", "g we need a break")
+  g.advance(0.2)
+  check("fast: focused in combat right after /en", g.kb, g.box)
+  g.paste("BF1||SEND||1||we need a break")
+  check("fast: reply sent in combat", g.sent[1] and (g.sent[1].text .. "/" .. g.sent[1].chatType), "we need a break/GUILD")
+  g.advance(0.2)
+  check("fast: released once sent", g.kb, nil)
+
+  g.slash("BABELFOREVEREN", "g brb")
+  g.advance(0.2)
+  check("fast: focused again for the next /en", g.kb, g.box)
+  g.advance(2)
+  check("fast: no paste in 2 s, released", g.kb, nil)
+  g.advance(3)
+  check("fast: then waits for calm as before", g.kb, nil)
+  g.combat, g.moving = false, false
+  g.advance(2.5)
+  check("fast: calm again, focused", g.kb, g.box)
+  g.paste("BF1||SEND||2||brb")
+  check("fast: late reply still sent", g.sent[2] and g.sent[2].text, "brb")
+
+  g.combat = true
+  g.slash("BABELFOREVEREN", "g ok")
+  g.advance(0.2)
+  check("key: focused", g.kb, g.box)
+  g.box.scripts.OnKeyDown(g.box, "LCTRL")
+  _G.IsControlKeyDown = function() return true end
+  g.box.scripts.OnKeyDown(g.box, "V")
+  _G.IsControlKeyDown = function() return false end
+  check("key: the program's Ctrl+V keeps the focus", g.kb, g.box)
+  g.box.scripts.OnKeyDown(g.box, "F1")
+  check("key: any other key releases at once", g.kb, nil)
+  g.advance(0.5)
+  check("key: not taken again while in combat", g.kb, nil)
+end
+
+do -- the fast window is only for /en replies, and never steals the keyboard from the chat box
+  local g = NewGame()
+  g.now = 1
+  g.combat = true
+  g.kb = "chat"
+  g.slash("BABELFOREVEREN", "g hi")
+  g.advance(0.5)
+  check("fast: chat box keeps the focus", g.kb, "chat")
+  g.kb = nil
+  g.optionsPanel.scripts.OnShow(g.optionsPanel)
+  local g2 = NewGame()
+  g2.now = 1
+  g2.combat = true
+  g2.optionsPanel.scripts.OnShow(g2.optionsPanel)
+  local input, add = g2.tagged("inputBox"), g2.tagged("addButton")
+  input.text = "voy a por agua"
+  add.scripts.OnClick(add)
+  g2.advance(0.5)
+  check("fast: not for translating an own phrase", g2.kb, nil)
 end
 
 do -- combat starts while waiting: released
