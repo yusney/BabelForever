@@ -39,6 +39,7 @@ function ns.Settings()
   for _, key in ipairs({ "WHISPER", "PARTY", "RAID" }) do
     if channels[key] == nil then channels[key] = true end
   end
+  if channels.GUILD == nil then channels.GUILD = false end -- off until the player turns it on
   BabelForeverDB.hidden = BabelForeverDB.hidden or {}         -- built-in phrases hidden from the panel
   -- The player's own phrases: { text = Spanish, en = saved English translation (nil until it arrives) }.
   local mine = BabelForeverDB.myPhrases or {}
@@ -56,6 +57,10 @@ local EVENTS = {
   CHAT_MSG_PARTY_LEADER = { chatType = "PARTY_LEADER", channel = "PARTY" },
   CHAT_MSG_RAID = { chatType = "RAID", channel = "RAID" },
   CHAT_MSG_RAID_LEADER = { chatType = "RAID_LEADER", channel = "RAID" },
+  CHAT_MSG_INSTANCE_CHAT = { chatType = "INSTANCE_CHAT", channel = "PARTY" }, -- dungeon finder groups
+  CHAT_MSG_INSTANCE_CHAT_LEADER = { chatType = "INSTANCE_CHAT_LEADER", channel = "PARTY" },
+  CHAT_MSG_GUILD = { chatType = "GUILD", channel = "GUILD" },
+  CHAT_MSG_OFFICER = { chatType = "OFFICER", channel = "GUILD" },
 }
 
 local function OnChat(info, text, sender)

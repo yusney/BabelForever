@@ -28,6 +28,8 @@ LABELS = {
     "RAID": "Banda",
     "RAID_LEADER": "Banda",
     "GUILD": "Hermandad",
+    "INSTANCE_CHAT": "Grupo",
+    "INSTANCE_CHAT_LEADER": "Grupo",
     "OFFICER": "Oficial",
     "SAY": "Decir",
     "YELL": "Gritar",
