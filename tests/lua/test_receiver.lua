@@ -519,7 +519,7 @@ do -- Own phrases saved by 0.6.x as plain strings still load
   check("legacy: converted", g.ns.Settings().myPhrases[1].text, "vieja frase")
 end
 
-do -- Where a phrase goes (S5): a "Enviar a" row on the panel, Auto by default; the chat box is not read
+do -- Where a phrase goes (S5): a "Enviar a" row on the panel, Auto by default, the choice is remembered
   local g = NewGame()
   local function choose(key) local b = g.tagged("destKey", key); b.scripts.OnClick(b) end
   g.group = true
@@ -539,9 +539,10 @@ do -- Where a phrase goes (S5): a "Enviar a" row on the panel, Auto by default; 
   choose("GUILD")
   g.click("Gracias")
   check("dest: guild chosen", g.sent[3] and g.sent[3].chatType, "GUILD")
+  check("dest: choice saved", _G.BabelForeverDB.destination, "GUILD")
   g.click("Frases")
   g.click("Gracias")
-  check("dest: back to auto when reopened", g.sent[4] and g.sent[4].chatType, "PARTY")
+  check("dest: choice remembered when reopened", g.sent[4] and g.sent[4].chatType, "GUILD")
   g.click("Frases")
   choose("SAY")
   g.click("Gracias")
@@ -550,7 +551,7 @@ do -- Where a phrase goes (S5): a "Enviar a" row on the panel, Auto by default; 
   choose("WHISPER")
   check("dest: no whisperer yet", g.printed("Nadie te ha susurrado"), true)
   g.click("Gracias")
-  check("dest: whisper refused, auto kept", g.sent[6] and g.sent[6].chatType, "PARTY")
+  check("dest: whisper refused, choice kept", g.sent[6] and g.sent[6].chatType, "SAY")
   g.whisper("hi", "Kara-Mograine")
   g.click("Frases")
   check("dest: whisper shows the name", g.tagged("destKey", "WHISPER").text:find("Kara", 1, true) ~= nil, true)
@@ -561,12 +562,31 @@ do -- Where a phrase goes (S5): a "Enviar a" row on the panel, Auto by default; 
   choose("RAID")
   check("dest: raid explains", g.printed("No estás en una banda"), true)
   g.click("Gracias")
-  check("dest: raid refused outside a raid, auto kept", g.sent[8] and g.sent[8].chatType, "PARTY")
-  g.group = false
+  check("dest: raid refused outside a raid, choice kept", g.sent[8] and g.sent[8].chatType, "WHISPER")
   g.click("Frases")
+  choose("AUTO")
+  g.group = false
   g.click("Gracias")
   check("dest auto: no group sends nothing", #g.sent, 8)
   check("dest auto: explains the choice", g.printed("Enviar a"), true)
+end
+
+do -- The saved destination survives a reload; one that no longer applies sends nothing and says why
+  local g = NewGame()
+  _G.BabelForeverDB.destination = "GUILD"
+  g.click("Frases")
+  g.click("Gracias")
+  check("dest saved: guild after reload", g.sent[1] and g.sent[1].chatType, "GUILD")
+  _G.BabelForeverDB.destination = "RAID"
+  g.click("Frases")
+  g.click("Gracias")
+  check("dest saved: raid left, nothing sent", #g.sent, 1)
+  check("dest saved: raid left, explains", g.printed("No estás en una banda"), true)
+  _G.BabelForeverDB.destination = "bogus"
+  g.group = true
+  g.click("Frases")
+  g.click("Gracias")
+  check("dest saved: unknown value falls back to auto", g.sent[2] and g.sent[2].chatType, "PARTY")
 end
 
 print(string.format("%d/%d receiver checks passed", total - failures, total))

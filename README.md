@@ -117,7 +117,7 @@ Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar
 | Botón | Qué hace |
 | --- | --- |
 | **Susurros**, **Grupo**, **Banda** | Activa (verde) o desactiva (gris) la traducción de ese canal. |
-| **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic, la frase se envía en inglés. Arriba del panel, **Enviar a** dice a dónde: **Auto** (viene marcado) la manda a tu banda o grupo, y si no estás en ninguno no envía nada y te avisa. Si quieres otro destino, toca **Grupo**, **Banda**, **Hermandad**, **Susurro** (a la última persona que te susurró, con su nombre) o **Decir** antes de la frase. Al cerrar el panel vuelve a **Auto**. |
+| **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic, la frase se envía en inglés. Arriba del panel, **Enviar a** dice a dónde: **Auto** (viene marcado) la manda a tu banda o grupo, y si no estás en ninguno no envía nada y te avisa. Si quieres otro destino, toca **Grupo**, **Banda**, **Hermandad**, **Susurro** (a la última persona que te susurró, con su nombre) o **Decir** antes de la frase. Lo que elijas queda guardado (también al salir del juego) hasta que toques otro; el amarillo marca a dónde va. |
 | ⚙ (engranaje) | Abre la página de BabelForever en las opciones del juego (también está en **Esc > Opciones > AddOns > BabelForever**). |
 
 ### Opciones del addon

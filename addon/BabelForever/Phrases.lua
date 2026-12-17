@@ -3,8 +3,9 @@
 -- (written in Spanish on the options page) are translated once by the program and saved; a click
 -- sends the saved English at once, so the send always happens inside the click.
 -- A row on top of the panel says where it goes: Auto (raid, instance group or party) unless the player
--- picks another place; the choice lasts until the panel closes. The chat box's remembered channel is not
--- read: it stays on say or an old whisper while the box is closed. The options page hides unwanted phrases.
+-- picks another place; that choice is saved and kept until the player changes it. The chat box's remembered
+-- channel is not read: it stays on say or an old whisper while the box is closed. The options page hides
+-- unwanted phrases.
 local _, ns = ...
 
 local GROUPS = {
@@ -90,10 +91,19 @@ local DESTINATIONS = {
   end },
   { key = "SAY", label = "Decir", width = 36, resolve = function() return "SAY" end },
 }
-local chosen = DESTINATIONS[1]
 local destButtons = {}
 
+-- The saved destination, or Auto when none (or an unknown one) is saved.
+local function Chosen()
+  local key = ns.Settings().destination
+  for _, destination in ipairs(DESTINATIONS) do
+    if destination.key == key then return destination end
+  end
+  return DESTINATIONS[1]
+end
+
 local function PaintDestinations()
+  local chosen = Chosen()
   for _, item in ipairs(destButtons) do
     local destination = item.destination
     local label = destination.label
@@ -115,7 +125,7 @@ table.insert(UISpecialFrames, "BabelForeverPhrases") -- Esc closes it
 
 local function Send(row)
   panel:Hide()
-  local chatType, target = chosen.resolve()
+  local chatType, target = Chosen().resolve()
   if not chatType then
     ns.Print(target)
     return
@@ -153,7 +163,7 @@ for _, destination in ipairs(DESTINATIONS) do
       ns.Print(why)
       return
     end
-    chosen = self.destination
+    ns.Settings().destination = self.destination.key
     PaintDestinations()
   end)
   destButtons[#destButtons + 1] = item
@@ -262,7 +272,6 @@ button:SetScript("OnClick", function()
   if panel:IsShown() then
     panel:Hide()
   else
-    chosen = DESTINATIONS[1]
     PaintDestinations()
     Phrases.Rebuild()
     panel:Show()
