@@ -125,27 +125,45 @@ local function NewGame()
   return g
 end
 
-do -- idle player: focus taken, RDY shown, paste shown without Enter, focus released
+do -- incoming messages: painted for the program, which shows them as subtitles; the receiver
+   -- never takes the keyboard for them (subtitulos S6)
   local g = NewGame()
   g.now = 1
   g.whisper("are you coming?")
+  check("incoming: painted", g.painted[#g.painted], "BF1|MSG|1|WHISPER|Bob|are you coming?")
+  g.advance(1)
+  check("incoming: no focus taken", g.kb, nil)
+  check("incoming: no RDY", g.block.shown, false)
+end
+
+do -- idle player with a reply pending: focus taken, RDY shown, paste handled without Enter, released
+  local g = NewGame()
+  g.now = 1
+  g.slash("BABELFOREVEREN", "g hi")
   g.advance(0.5)
   check("idle: receiver focused", g.kb, g.box)
   check("idle: block shows RDY", g.block.shown, true)
-  g.paste("BF1||MSG||1||WHISPER||Bob||¿vienes?")
-  check("paste: line shown", g.lines[#g.lines], "[ES] [Susurro] Bob: ¿vienes?")
+  g.paste("BF1||SEND||1||hi")
+  check("paste: sent", g.sent[1] and g.sent[1].text, "hi")
   g.advance(0.2)
   check("paste: focus released (nothing pending)", g.kb, nil)
   check("paste: block hidden", g.block.shown, false)
-  local count = #g.lines
+  g.paste("BF1||SEND||1||hi")
+  check("duplicate paste ignored", #g.sent, 1)
+end
+
+do -- /babel recv still shows a pasted MSG line (manual test path)
+  local g = NewGame()
+  g.now = 1
+  g.slash("BABELFOREVER", "recv")
   g.paste("BF1||MSG||1||WHISPER||Bob||¿vienes?")
-  check("duplicate paste ignored", #g.lines, count)
+  check("manual: line shown", g.lines[#g.lines], "[ES] [Susurro] Bob: ¿vienes?")
 end
 
 do -- Enter while waiting: chat opens and RDY disappears at once (no stale ready signal)
   local g = NewGame()
   g.now = 1
-  g.whisper("hi")
+  g.slash("BABELFOREVEREN", "g hi")
   g.advance(0.5)
   g.box.text = ""
   g.box.scripts.OnEnterPressed(g.box)
@@ -156,7 +174,7 @@ end
 do -- the player types: release at once, no line, retried later
   local g = NewGame()
   g.now = 1
-  g.whisper("hi")
+  g.slash("BABELFOREVEREN", "g hi")
   g.advance(0.5)
   g.paste("B")
   check("typing: focus released", g.kb, nil)
@@ -170,7 +188,7 @@ do -- never in combat or while moving or typing elsewhere
   local g = NewGame()
   g.now = 1
   g.combat = true
-  g.whisper("hi")
+  g.slash("BABELFOREVEREN", "g hi")
   g.advance(1)
   check("combat: no focus", g.kb, nil)
   g.combat, g.moving = false, true
@@ -184,7 +202,7 @@ end
 do -- combat starts while waiting: released
   local g = NewGame()
   g.now = 1
-  g.whisper("hi")
+  g.slash("BABELFOREVEREN", "g hi")
   g.advance(0.5)
   for _, f in ipairs(g.frames) do
     if f ~= g.events and f.scripts.OnEvent then f.scripts.OnEvent(f, "PLAYER_REGEN_DISABLED") end

@@ -36,6 +36,11 @@ def entry(seq, text="Are you coming?", translated="¿Vienes?", already_own=False
     return pipeline.Entry(msg, tr, error, 100)
 
 
+def reply(seq, translated="OK, coming"):
+    msg = protocol.Reply(seq, "WHISPER", "Kara", "vale, voy")
+    return pipeline.Entry(msg, translate.Translation("vale, voy", translated, "es", "api"), None, 100)
+
+
 def make(platform=None):
     platform = platform or FakePlatform()
     return injector.Injector(platform, sleep=lambda s: None), platform
@@ -81,14 +86,14 @@ class ReplyPayloadTest(unittest.TestCase):
 class InjectTest(unittest.TestCase):
     def test_pastes_when_ready_and_active_and_restores_clipboard(self):
         inj, plat = make()
-        inj.add(entry(1), now=0.0)
+        inj.add(reply(1), now=0.0)
         self.assertTrue(inj.step(ready=True, now=0.5))
-        self.assertEqual(plat.pasted, ["BF1|MSG|1|WHISPER|Kara|¿Vienes?"])
+        self.assertEqual(plat.pasted, ["BF1|SEND|1|OK, coming"])
         self.assertEqual(plat.clipboard, "user text")
 
     def test_waits_while_not_ready_or_game_inactive(self):
         inj, plat = make(FakePlatform(active=False))
-        inj.add(entry(1), now=0.0)
+        inj.add(reply(1), now=0.0)
         self.assertFalse(inj.step(ready=False, now=0.5))
         self.assertFalse(inj.step(ready=True, now=0.6))
         plat.active = True
@@ -96,8 +101,8 @@ class InjectTest(unittest.TestCase):
 
     def test_keeps_order_and_spacing(self):
         inj, plat = make()
-        inj.add(entry(1), now=0.0)
-        inj.add(entry(2, translated="Dos"), now=0.0)
+        inj.add(reply(1), now=0.0)
+        inj.add(reply(2, translated="Two"), now=0.0)
         self.assertTrue(inj.step(ready=True, now=1.0))
         self.assertFalse(inj.step(ready=True, now=1.2))  # under 400 ms since last paste
         self.assertTrue(inj.step(ready=True, now=1.5))
@@ -105,14 +110,14 @@ class InjectTest(unittest.TestCase):
 
     def test_expired_results_are_dropped(self):
         inj, plat = make()
-        inj.add(entry(1), now=0.0)
+        inj.add(reply(1), now=0.0)
         self.assertFalse(inj.step(ready=True, now=13.0))
         self.assertEqual(plat.pasted, [])
 
     def test_age_counts_from_capture_not_translation(self):
         inj, plat = make()
-        slow = pipeline.Entry(protocol.Message(1, "WHISPER", "Kara", "hi"),
-                              translate.Translation("hi", "hola", "en", "api"), None, 5000)
+        slow = pipeline.Entry(protocol.Reply(1, "WHISPER", "Kara", "hola"),
+                              translate.Translation("hola", "hi", "es", "api"), None, 5000)
         inj.add(slow, now=10.0)  # captured at 5.0
         self.assertFalse(inj.step(ready=True, now=17.5))
         self.assertEqual(plat.pasted, [])
@@ -126,12 +131,20 @@ class InjectTest(unittest.TestCase):
 
         plat = Flaky()
         inj, _ = make(plat)
-        inj.add(entry(1), now=0.0)
+        inj.add(reply(1), now=0.0)
         self.assertFalse(inj.step(ready=True, now=0.5))
         self.assertEqual(plat.pasted, [])
         self.assertEqual(plat.clipboard, "user text")
         self.assertTrue(inj.step(ready=True, now=1.0))  # retried later
         self.assertEqual(len(plat.pasted), 1)
+
+    def test_incoming_messages_are_not_pasted(self):
+        # subtitulos S6: they are shown as subtitles; pasting them would make the addon wait for the keyboard.
+        inj, plat = make()
+        inj.add(entry(1), now=0.0)
+        inj.add(entry(2, translated=None), now=0.0)
+        self.assertFalse(inj.step(ready=True, now=0.5))
+        self.assertEqual(plat.pasted, [])
 
     def test_platform_has_no_enter_key(self):
         from babelforever.platform import linux
@@ -139,7 +152,7 @@ class InjectTest(unittest.TestCase):
 
     def test_no_clipboard_to_restore_leaves_payload_cleared(self):
         inj, plat = make(FakePlatform(clipboard=None))
-        inj.add(entry(1), now=0.0)
+        inj.add(reply(1), now=0.0)
         inj.step(ready=True, now=0.5)
         self.assertEqual(plat.clipboard, "")
 

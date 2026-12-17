@@ -79,7 +79,7 @@ local function OnChat(info, text, sender)
   end
   local id = ns.NextId()
   ns.Pixels.Enqueue(ns.Protocol.BuildMsgPayload(id, info.chatType, short, text, lang))
-  ns.Receiver.Expect(id)
+  -- The program shows it as a subtitle: the receiver does not take the keyboard for it.
 end
 
 local events = CreateFrame("Frame")

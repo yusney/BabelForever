@@ -1,6 +1,6 @@
 # BabelForever
 
-Traductor de chat para **WoW Forever**. Lo que otros jugadores te escriben en inglés aparece en español en el chat del juego, y tú respondes en español con `/en` para que les llegue en inglés.
+Traductor de chat para **WoW Forever**. Lo que otros jugadores te escriben en inglés aparece al momento en español, en subtítulos encima del juego, y tú respondes en español con `/en` para que les llegue en inglés.
 
 Funciona en **Linux con X11** y en **Windows 10 u 11** (la versión de Windows está en pruebas).
 
@@ -69,28 +69,20 @@ Para **actualizar**, descarga el zip nuevo y ejecuta `instalar.ps1` otra vez (co
 2. Abre el juego. En la pantalla de personajes, botón **AddOns**, comprueba que **BabelForever** está activado.
 3. Juega con normalidad. Para que las traducciones lleguen, el programa tiene que estar abierto.
 
-### Leer en español
+### Leer en español: subtítulos encima del juego
 
-Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán, ruso, italiano… el idioma se detecta solo) aparecen así en tu chat:
-
-```
-[ES] [Susurro] Kara: ¿Vienes a la mazmorra?
-```
-
-Solo tú ves esas líneas. Los mensajes que ya están en español no se traducen.
-
-### Subtítulos encima del juego
-
-En el chat, las traducciones solo aparecen cuando te quedas quieto un momento (el addon necesita el teclado un instante y no lo toma mientras peleas o caminas). Para no esperar, el programa muestra cada traducción al momento en una franja oscura encima del juego:
+Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán, ruso, italiano… el idioma se detecta solo) aparecen al momento en una franja oscura encima del juego, aunque estés peleando o caminando:
 
 ```
 [Grupo] Kara: ¿vas a venir a la mazmorra?
 ```
 
+- Solo tú la ves. Los mensajes que ya están en español no se traducen.
 - Muestra las 3 últimas traducciones; cada una se borra sola a los 12 segundos y la franja desaparece cuando no hay nada.
 - Arrástrala con el ratón para cambiarla de sitio; la recuerda.
 - No toma el teclado: puedes seguir jugando.
-- Para quitarla, pon `subtitles = false` en `config.toml` y vuelve a abrir el programa.
+- También quedan todas en la ventana de BabelForever.
+- Para quitarla, pon `subtitles = false` en `config.toml` y vuelve a abrir el programa (las traducciones seguirán en la ventana del programa).
 - Necesita el juego en modo **ventana** o **ventana completa**.
 
 ### Responder en inglés
@@ -170,7 +162,7 @@ Empieza siempre por el diagnóstico (en Windows, si la ventana muestra un error,
 
 - Linux con X11 y Windows. Wayland todavía no funciona. La versión de Windows aún no se ha probado con el juego.
 - Durante un combate contra un jefe, el juego puede bloquear los mensajes que envían los addons (`/en` y **Frases**).
-- El addon toma el teclado un instante para recibir cada traducción. Nunca lo hace mientras escribes en el chat, estás en combate o te mueves: espera a que termines.
+- Para enviar tus respuestas (`/en`…) y traducir tus frases, el addon toma el teclado un instante. Nunca lo hace mientras escribes en el chat, estás en combate o te mueves: espera a que termines.
 
 ## Para desarrolladores
 

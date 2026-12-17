@@ -38,6 +38,8 @@ class Injector:
 
     def add(self, entry, now: float) -> None:
         """`now` is when the result is ready; its age counts from the capture of the message."""
+        if not isinstance(entry.message, protocol.Reply):
+            return  # incoming messages are shown as subtitles; only replies go back to the game
         captured_at = now - entry.latency_ms / 1000
         with self._lock:
             self._queue.append((payload_for(entry), captured_at))
