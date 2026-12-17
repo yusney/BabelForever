@@ -14,6 +14,7 @@ from pathlib import Path
 from . import pipeline, protocol
 
 MAX_LINES = 8
+HISTORY_LINES = 30
 IDLE_SECONDS = 30.0
 WIDTH = 520
 OFFSET = (20, 140)  # default place, from the game window's top left corner
@@ -37,9 +38,12 @@ class Subtitles:
     earlier lines again, as a chat would.
     """
 
-    def __init__(self, max_lines: int = MAX_LINES, idle_seconds: float = IDLE_SECONDS, clock=time.monotonic):
+    def __init__(self, max_lines: int = MAX_LINES, idle_seconds: float = IDLE_SECONDS, clock=time.monotonic,
+                 history_lines: int = HISTORY_LINES):
         self.idle_seconds, self.clock = idle_seconds, clock
         self._lines: deque[str] = deque(maxlen=max_lines)
+        self._history: deque[str] = deque(maxlen=history_lines)  # mejoras-juego S5
+        self.history_on = False
         self._last = float("-inf")
 
     def add(self, entry: pipeline.Entry) -> bool:
@@ -47,7 +51,9 @@ class Subtitles:
         msg, tr = entry.message, entry.translation
         if not isinstance(msg, protocol.Message) or tr is None or tr.already_own:
             return False
-        self._lines.append(f"[{protocol.label(msg.chat_type)}] {msg.sender}: {' '.join(tr.text.split())}")
+        line = f"[{protocol.label(msg.chat_type)}] {msg.sender}: {' '.join(tr.text.split())}"
+        self._lines.append(line)
+        self._history.append(line)
         self._last = self.clock()
         return True
 
@@ -55,8 +61,18 @@ class Subtitles:
         """The player closed the box: these lines were read, the next translation starts afresh."""
         self._lines.clear()
         self._last = float("-inf")
+        self.history_on = False
+
+    def has_history(self) -> bool:
+        return bool(self._history)
+
+    def toggle_history(self) -> None:
+        """Shows the last translations (they stay until toggled off or closed), or goes back."""
+        self.history_on = not self.history_on and self.has_history()
 
     def visible(self) -> list[str]:
+        if self.history_on:
+            return list(self._history)
         if self.clock() - self._last >= self.idle_seconds:
             return []
         return list(self._lines)
@@ -99,7 +115,7 @@ class Strip:
     Its place is kept relative to the game window's top left corner, so moving the game moves it too.
     """
 
-    def __init__(self, root, position_path: Path, on_close=None):
+    def __init__(self, root, position_path: Path, on_close=None, on_history=None):
         import tkinter as tk
         self.position_path = position_path
         self.window = tk.Toplevel(root)
@@ -119,7 +135,22 @@ class Strip:
         self.footer = tk.Label(self.bottom, text="", bg="#000000", fg="#8a8a96", anchor="w",
                                font=("TkDefaultFont", 9), padx=10, pady=0)
         self.footer.pack(side="left")
+        # History (mejoras-juego S5): in the footer while the box shows, and a small tab while it is hidden.
+        self.on_history = on_history
+        self.history_button = self._link(self.bottom, "Historial", 9)
+        self.history_button.pack(side="right", padx=8)
         self.bottom.pack(side="bottom", fill="x")
+        self.tab = tk.Toplevel(root)
+        self.tab.withdraw()
+        self.tab.overrideredirect(True)
+        self.tab.attributes("-topmost", True)
+        try:
+            self.tab.attributes("-alpha", 0.6)
+        except tk.TclError:
+            pass
+        self.tab_label = self._link(self.tab, "Historial", 9)
+        self.tab_label.pack()
+        _never_activate(self.tab)
         self.label.pack(fill="both", expand=True)
         # Close mark in the top right corner: the player read the lines and wants the box gone.
         self.on_close = on_close
@@ -140,16 +171,38 @@ class Strip:
             widget.bind("<B1-Motion>", self._drag_to)
             widget.bind("<ButtonRelease-1>", self._end_drag)
 
+    def _link(self, parent, text: str, size: int):
+        import tkinter as tk
+        link = tk.Label(parent, text=text, bg="#000000", fg="#bbbbbb", cursor="hand2",
+                        font=("TkDefaultFont", size, "underline"), padx=4, pady=0)
+        link.bind("<Enter>", lambda _e: link.configure(fg="#ffffff"))
+        link.bind("<Leave>", lambda _e: link.configure(fg="#bbbbbb"))
+        link.bind("<ButtonRelease-1>", self._history)
+        return link
+
+    def _history(self, _event=None) -> None:
+        if self.on_history is not None:
+            self.on_history()
+
     def text(self) -> str:
         return self.label.cget("text")
 
     def place(self) -> tuple[int, int]:
         return self.origin[0] + self.relative[0], self.origin[1] + self.relative[1]
 
-    def show(self, lines: list[str], game_origin: tuple[int, int] | None, footer: str = "") -> None:
-        """Shows these lines next to the game (hides the box when there are none) and keeps it on top."""
+    def show(self, lines: list[str], game_origin: tuple[int, int] | None, footer: str = "",
+             history: bool = False, tab: bool = False) -> None:
+        """Shows these lines next to the game (hides the box when there are none) and keeps it on top.
+
+        history: the lines are the history (the footer button goes back); tab: while the box is hidden,
+        show the small History tab in its place.
+        """
         if game_origin is not None:
             self.origin = game_origin
+        button = "Volver" if history else "Historial"
+        if self.history_button.cget("text") != button:
+            self.history_button.configure(text=button)
+        self._show_tab(tab and not lines)
         if footer != self.footer.cget("text"):
             self.footer.configure(text=footer)
             self._placed = None  # the height follows the footer too
@@ -170,6 +223,19 @@ class Strip:
         if lines:
             self._move()
             self.window.lift()
+
+    def _show_tab(self, wanted: bool) -> None:
+        if not wanted:
+            if self.tab.state() != "withdrawn":
+                self.tab.withdraw()
+            return
+        x, y = self.place()
+        if self.tab.state() == "withdrawn":
+            self.tab.geometry(f"+{x}+{y}")  # X11 maps an override-redirect window at 0,0
+            self.tab.deiconify()
+            self.tab.update_idletasks()
+        self.tab.geometry(f"+{x}+{y}")
+        self.tab.lift()
 
     def _move(self) -> None:
         place = self.place()

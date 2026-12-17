@@ -57,7 +57,7 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
 
     subs = overlay.Subtitles()
     strip = overlay.Strip(root, config.default_path().parent / "subtitulos-juego",
-                          on_close=subs.dismiss) if subtitles else None
+                          on_close=subs.dismiss, on_history=subs.toggle_history) if subtitles else None
 
     events: queue.Queue = queue.Queue()
     pipe = pipeline.Pipeline(translator, on_entry=lambda e: events.put(("entry", e)),
@@ -75,7 +75,8 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
             else:
                 append([(value + "\n\n", "head")])
         if strip is not None:
-            strip.show(subs.visible(), pipe.game_origin, footer=overlay.remaining_text(translator.remaining_today()))
+            strip.show(subs.visible(), pipe.game_origin, footer=overlay.remaining_text(translator.remaining_today()),
+                       history=subs.history_on, tab=subs.has_history())
         root.after(100, poll)
 
     if notice:

@@ -13,8 +13,9 @@ Branch: feat/mejoras-juego (local). Delivery: ask-on-risk. Runners: `nvim -l tes
 - [x] T2 S4 inline — %t protected in translate.py, replaced in Phrases.lua; receiver 173/173, Python OK
 - [x] T3 S3 inline — ReplyLink.lua, Core Wanted/TranslatedChat, ns.GroupChannel shared, /en p → INSTANCE_CHAT in finder groups; receiver 193/193
 - [x] T4 S2 inline — translate.Body headers, ApiEngine.remaining, Translator.remaining_today, strip footer + status bar; live: gpt-oss-20b reported 61 left
-- [ ] T5 S5 inline
+- [x] T5 S5 inline — Subtitles history (30), footer Historial/Volver, tab while hidden; Python 165 OK
 
 ## Log
 - L1 2026-12-17 "todas tras el plan y implemnatalo termina conlo qu estamos y arancamos con esto" (ideas 1-5 from the previous answer).
 - L2 Exploration: Core.lua EVENTS only WHISPER/PARTY/RAID (+leaders); bar toggles exist, so idea 1 was mostly there; guild and INSTANCE_CHAT missing. The program -> addon path is a paste that needs the receiver focused, which only happens while the addon awaits a reply, so an overlay click cannot open the game chat; S3 moves the click into the WoW chat.
+- L3 2026-12-17 All five done. Suites: receiver 193/193, protocol 67/67, abbrev 29/29, Python 165 OK (skipped=5), installer 29/29. Pending: in-game check of S1-S5 after ./instalar.sh; nothing pushed.

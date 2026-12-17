@@ -44,6 +44,32 @@ class SubtitlesTest(unittest.TestCase):
         self.assertTrue(self.subs.add(entry()))
         self.assertEqual(self.subs.visible(), ["[Grupo] Kara: ¿Vienes?"])
 
+    def test_history_shows_the_last_30_even_when_idle(self):
+        # mejoras-juego S5: "volver a ver las últimas 30 traducciones".
+        for i in range(35):
+            self.subs.add(entry(sender=f"P{i}"))
+        self.subs.toggle_history()
+        shown = self.subs.visible()
+        self.assertEqual(len(shown), 30)
+        self.assertTrue(shown[0].startswith("[Grupo] P5:"))
+        self.clock.now += 100
+        self.assertEqual(len(self.subs.visible()), 30)
+        self.subs.toggle_history()
+        self.assertEqual(self.subs.visible(), [])
+
+    def test_history_needs_something_to_show(self):
+        self.subs.toggle_history()
+        self.assertFalse(self.subs.history_on)
+        self.assertFalse(self.subs.has_history())
+
+    def test_closing_leaves_history_but_keeps_it(self):
+        self.subs.add(entry())
+        self.subs.toggle_history()
+        self.subs.dismiss()
+        self.assertFalse(self.subs.history_on)
+        self.assertEqual(self.subs.visible(), [])
+        self.assertTrue(self.subs.has_history())
+
     def test_hidden_after_a_while_without_messages(self):
         self.subs.add(entry())
         self.clock.now = 29.9
@@ -150,6 +176,30 @@ class StripTest(unittest.TestCase):
         strip.show(["línea"], game_origin=(0, 0), footer="Quedan 87 traducciones hoy")
         self.root.update()
         self.assertEqual(strip.footer.cget("text"), "Quedan 87 traducciones hoy")
+
+    def test_history_button_and_tab(self):
+        calls = []
+        strip = overlay.Strip(self.root, self.path, on_history=lambda: calls.append("h"))
+        strip.show(["línea"], game_origin=(0, 0))
+        self.root.update()
+        self.assertEqual(strip.history_button.cget("text"), "Historial")
+        strip.history_button.event_generate("<ButtonRelease-1>")
+        self.root.update()
+        self.assertEqual(calls, ["h"])
+        strip.show(["vieja"], game_origin=(0, 0), history=True)
+        self.root.update()
+        self.assertEqual(strip.history_button.cget("text"), "Volver")
+        self.assertEqual(strip.tab.state(), "withdrawn")
+        strip.show([], game_origin=(0, 0), tab=True)
+        self.root.update()
+        self.assertEqual(strip.window.state(), "withdrawn")
+        self.assertEqual(strip.tab.state(), "normal")
+        strip.tab_label.event_generate("<ButtonRelease-1>")
+        self.root.update()
+        self.assertEqual(calls, ["h", "h"])
+        strip.show([], game_origin=(0, 0), tab=False)
+        self.root.update()
+        self.assertEqual(strip.tab.state(), "withdrawn")
 
     def test_close_button_calls_back(self):
         closed = []
