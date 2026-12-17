@@ -539,6 +539,28 @@ do -- Own phrases (S4, S7): translated once when added, saved, then sent from th
   check("own: gone from the panel", g.shownRow("own", first), nil)
 end
 
+do -- %t in a phrase is the target's name (mejoras-juego S4)
+  local g = NewGame()
+  g.group = true
+  local targetName = nil
+  _G.UnitName = function(unit) if unit == "target" then return targetName, nil end return "Yo" end
+  _G.BabelForeverDB.myPhrases = { { text = "gracias, %t", en = "thanks, %t" } }
+  g.click("Frases")
+  local row = g.shownRow("own", _G.BabelForeverDB.myPhrases[1])
+  row.scripts.OnClick(row)
+  check("%t: no target, nothing sent", #g.sent, 0)
+  check("%t: no target, explains", g.printed("selecciona a alguien"), true)
+  targetName = "Kara"
+  g.click("Frases")
+  row = g.shownRow("own", _G.BabelForeverDB.myPhrases[1])
+  row.scripts.OnClick(row)
+  check("%t: replaced with the target", g.sent[1] and g.sent[1].text, "thanks, Kara")
+  check("%t: saved phrase unchanged", _G.BabelForeverDB.myPhrases[1].en, "thanks, %t")
+  g.click("Frases")
+  g.click("Gracias")
+  check("%t: phrases without it unaffected", g.sent[2] and g.sent[2].text, "ty")
+end
+
 do -- Own phrases saved by 0.6.x as plain strings still load
   local g = NewGame()
   _G.BabelForeverDB.myPhrases = { "vieja frase" }

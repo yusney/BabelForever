@@ -17,9 +17,11 @@ USER_AGENT = "BabelForever/0.2"
 LANGUAGE_NAMES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German",
                   "ru": "Russian", "it": "Italian"}
 
-# WoW escape sequences that must never be translated: coloured links, plain links, textures, colour codes.
+# WoW escape sequences that must never be translated: coloured links, plain links, textures, colour codes,
+# and "%t", the target's name in the player's own phrases (filled in by the addon when sent).
 _PROTECTED_RE = re.compile(
-    r"\|c[0-9a-fA-F]{8}\|H.*?\|h.*?\|h\|r"
+    r"%t"
+    r"|\|c[0-9a-fA-F]{8}\|H.*?\|h.*?\|h\|r"
     r"|\|H.*?\|h.*?\|h"
     r"|\|T.*?\|t"
     r"|\|c[0-9a-fA-F]{8}"

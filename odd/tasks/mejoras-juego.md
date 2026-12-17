@@ -10,7 +10,7 @@ Branch: feat/mejoras-juego (local). Delivery: ask-on-risk. Runners: `nvim -l tes
 
 ## Tasks
 - [x] T1 S1 inline — guild + instance chat; receiver 168/168
-- [ ] T2 S4 inline
+- [x] T2 S4 inline — %t protected in translate.py, replaced in Phrases.lua; receiver 173/173, Python OK
 - [ ] T3 S3 inline
 - [ ] T4 S2 inline
 - [ ] T5 S5 inline

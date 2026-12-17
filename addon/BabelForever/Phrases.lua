@@ -139,6 +139,14 @@ local function Send(row)
       return
     end
   end
+  if text:find("%t", 1, true) then -- %t is the name of the player's target
+    local name = UnitName("target")
+    if not name or name == "" then
+      ns.Print("Esta frase lleva el nombre de tu objetivo (%t): selecciona a alguien primero.")
+      return
+    end
+    text = text:gsub("%%t", function() return name end)
+  end
   SendChatMessage(text, chatType, nil, target)
 end
 

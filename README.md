@@ -126,7 +126,7 @@ En **Esc > Opciones > AddOns > BabelForever** (o con el engranaje ⚙ de la barr
 
 - **Elegir el idioma de los mensajes:** español, inglés, portugués, francés, alemán, ruso o italiano. Sirve si otra persona usa tu computadora.
 - **Elegir qué frases ves** en el panel **Frases**: desmarca las que no uses.
-- **Agregar tus propias frases** (hasta 10): escríbelas en español y pulsa **Agregar**. Se traducen al inglés una sola vez (con el programa abierto) y la traducción queda guardada en el juego: después aparecen en el panel **Frases** y se envían al momento, sin gastar API. Con **Borrar** las quitas.
+- **Agregar tus propias frases** (hasta 10): escríbelas en español y pulsa **Agregar**. Se traducen al inglés una sola vez (con el programa abierto) y la traducción queda guardada en el juego: después aparecen en el panel **Frases** y se envían al momento, sin gastar API. Con **Borrar** las quitas. Si escribes `%t` en una frase, al enviarla se cambia por el nombre de quien tienes seleccionado (por ejemplo «gracias, %t» sale como «thanks, Kara»); sin nadie seleccionado no se envía y te avisa.
 - **Explicar abreviaturas:** las abreviaturas del chat (brb, oom, wts, lf2m, sfk, brd…) salen en celeste; al pasar el mouse por encima te dice qué significan en español. No usa la API. Se apaga desmarcando la casilla.
 
 ## Opciones del instalador de Linux

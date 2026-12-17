@@ -158,6 +158,13 @@ class TranslatorTest(unittest.TestCase):
         t = make_translator(StubEngine(translate.Result("vendo barato", "en"))).translate(f"selling {link} cheap")
         self.assertEqual(t.text, f"vendo barato {link}")
 
+    def test_target_token_survives_the_translation(self):
+        # mejoras-juego S4: "%t" is the target's name in the player's own phrases; the model never sees it.
+        engine = StubEngine(lambda text: translate.Result(text.replace("gracias", "thanks"), "es"))
+        t = make_translator(engine).translate_reply("gracias, %t")
+        self.assertNotIn("%t", engine.calls[0])
+        self.assertEqual(t.text, "thanks, %t")
+
     def test_slang_is_expanded_before_translating(self):
         engine = StubEngine(lambda text: translate.Result(text, "en"))
         make_translator(engine).translate("LFG need heals, ty")

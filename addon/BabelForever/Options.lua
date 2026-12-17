@@ -110,7 +110,7 @@ end
 -- Own phrases section
 local ownTop = -168 - half * ROW - 12
 Text("GameFontNormal", LEFT, ownTop,
-  "Mis frases: escríbelas en español; se traducen al inglés una vez (con el programa abierto) y quedan guardadas.")
+  "Mis frases: escríbelas en español (%t = nombre de tu objetivo); se traducen una vez y quedan guardadas.")
 local input = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
 input.inputBox = true
 input:SetSize(420, 20)
