@@ -36,7 +36,7 @@ def cmd_window(cfg) -> int:
     from . import window
     tr, names, notice = _translator(cfg)
     inj, inj_notice = _injector()
-    window.run(tr, names, _join(notice, inj_notice), injector=inj)
+    window.run(tr, names, _join(notice, inj_notice), injector=inj, subtitles=cfg.subtitles)
     return 0
 
 

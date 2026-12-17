@@ -1,0 +1,18 @@
+# Feature: translation subtitles over the game (no wait for an idle player)
+Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `python3 -m unittest discover -s tests/python`.
+
+## Specs
+- S1 Problem (user): "estaba en un grupo en una masmorra y la traducione ivan lenta demoraba en llega es tema de api". Measured: API 0.2-0.5 s; the delay is the receiver waiting for an idle player (Receiver.lua: no combat, no movement) and dropping after 15 s.
+- S2 The program shows each incoming translation at once in a strip over the game ("subtítulos"), without keyboard focus and without waiting; the chat paste stays as it is.
+- S3 A line reads "[Grupo] Kara: <translation>"; at most 3 lines; each disappears after a few seconds; the strip hides itself when empty so it never blocks clicks.
+- S4 Showing the strip must never take focus from the game (a focused overlay would stop the paste, which needs the game window active).
+- S5 The strip can be moved with the mouse and remembers its place; `subtitles = false` in config.toml turns it off.
+
+## Tasks
+- T1 S2-S5 overlay module (pure line queue + Tk strip), config key, window wiring, tests, README — inline — done (see commit)
+- T2 S2-S4 acceptance in a dungeon on Linux — user — pending
+
+## Log
+- L1 2026-12-17 "estaba en un grupo en una masmorra y la traducione ivan lenta demoraba en llega es tema de api"
+- L2 Proposal accepted: "vale me parese bien hacemos esto pero primero metemos los cambios a main y creamos una rama nueva con este diseño". main fast-forwarded to 91d6561 locally (not pushed).
+- L3 Strip rendered on the real X11 desktop (screenshot): three lines, dark background. Default place moved over the game window (first screenshot put it at x=1560, between monitors). Suite OK incl. Tk strip test.

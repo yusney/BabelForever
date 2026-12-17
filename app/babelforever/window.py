@@ -5,13 +5,14 @@ import queue
 import time
 import tkinter as tk
 
-from . import pipeline, protocol
+from . import config, overlay, pipeline, protocol
 
 BG, FG, DIM, ERR = "#1e1e24", "#ececec", "#8a8a96", "#ff7b72"
 MAX_LINES = 2000
 
 
-def run(translator, engine_names: list[str], notice: str | None = None, injector=None) -> None:
+def run(translator, engine_names: list[str], notice: str | None = None, injector=None,
+        subtitles: bool = True) -> None:
     root = tk.Tk()
     root.title("BabelForever")
     root.geometry("560x420")
@@ -53,6 +54,9 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
                 status.configure(text=f"Último error: {entry.error}", fg=ERR)
             append(parts + [("\n", "head")])
 
+    subs = overlay.Subtitles()
+    strip = overlay.Strip(root, config.default_path().parent / "subtitulos") if subtitles else None
+
     events: queue.Queue = queue.Queue()
     pipe = pipeline.Pipeline(translator, on_entry=lambda e: events.put(("entry", e)),
                              on_status=lambda s: events.put(("status", s)), injector=injector)
@@ -65,8 +69,11 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
                 break
             if kind == "entry":
                 show_entry(value)
+                subs.add(value)
             else:
                 append([(value + "\n\n", "head")])
+        if strip is not None:
+            strip.show(subs.visible())
         root.after(100, poll)
 
     if notice:

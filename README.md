@@ -79,6 +79,20 @@ Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán
 
 Solo tú ves esas líneas. Los mensajes que ya están en español no se traducen.
 
+### Subtítulos encima del juego
+
+En el chat, las traducciones solo aparecen cuando te quedas quieto un momento (el addon necesita el teclado un instante y no lo toma mientras peleas o caminas). Para no esperar, el programa muestra cada traducción al momento en una franja oscura encima del juego:
+
+```
+[Grupo] Kara: ¿vas a venir a la mazmorra?
+```
+
+- Muestra las 3 últimas traducciones; cada una se borra sola a los 12 segundos y la franja desaparece cuando no hay nada.
+- Arrástrala con el ratón para cambiarla de sitio; la recuerda.
+- No toma el teclado: puedes seguir jugando.
+- Para quitarla, pon `subtitles = false` en `config.toml` y vuelve a abrir el programa.
+- Necesita el juego en modo **ventana** o **ventana completa**.
+
 ### Responder en inglés
 
 | Para responder en… | Escribe |

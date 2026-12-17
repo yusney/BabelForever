@@ -23,6 +23,10 @@ their_lang = "en"
 timeout = 5
 requests_per_minute = 30
 
+# Subtítulos: muestra cada traducción al momento en una franja encima del juego
+# (puedes moverla con el ratón). Pon false para no usarlos.
+subtitles = true
+
 [api]
 # Groq: la API más rápida. Crea tu clave gratis en https://console.groq.com
 base_url = "https://api.groq.com/openai/v1"
@@ -57,6 +61,7 @@ class Config:
     their_lang: str = "en"
     timeout: float = 5.0
     requests_per_minute: int = 30
+    subtitles: bool = True
     api: ApiSettings = field(default_factory=ApiSettings)
 
 
@@ -81,7 +86,7 @@ def load(path: Path | None = None, env=os.environ) -> Config:
     except ConfigError:
         raise
     except (TypeError, ValueError, AttributeError):
-        raise ConfigError(f"Hay un valor con formato incorrecto en {path} (números, listas o la sección [api]).") from None
+        raise ConfigError(f"Hay un valor con formato incorrecto en {path} (números, listas, true/false o la sección [api]).") from None
 
 
 def _models(value) -> tuple[str, ...]:
@@ -107,8 +112,15 @@ def _build(data: dict, env) -> Config:
         their_lang=str(data.get("their_lang", "en")),
         timeout=float(data.get("timeout", 5.0)),
         requests_per_minute=int(data.get("requests_per_minute", 30)),
+        subtitles=_flag(data.get("subtitles", True), "subtitles"),
         api=api,
     )
+
+
+def _flag(value, name: str) -> bool:
+    if not isinstance(value, bool):
+        raise TypeError(name)
+    return value
 
 
 def _key(value) -> str:
