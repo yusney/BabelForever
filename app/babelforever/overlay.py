@@ -19,6 +19,17 @@ WIDTH = 520
 OFFSET = (20, 140)  # default place, from the game window's top left corner
 
 
+def remaining_text(remaining: int | None) -> str:
+    """The box footer: translations left today (empty while unknown)."""
+    if remaining is None:
+        return ""
+    if remaining <= 0:
+        return "No quedan traducciones hoy"
+    if remaining == 1:
+        return "Queda 1 traducción hoy"
+    return f"Quedan {remaining} traducciones hoy"
+
+
 class Subtitles:
     """A chat-like box: the last `max_lines` translations, newest last.
 
@@ -103,6 +114,12 @@ class Strip:
         self.label = tk.Label(self.window, bg="#000000", fg="#ffffff", justify="left", anchor="nw",
                               font=("TkDefaultFont", 11, "bold"), wraplength=WIDTH - 44, width=1,
                               padx=10, pady=6)
+        # Footer: translations left today (mejoras-juego S2).
+        self.bottom = tk.Frame(self.window, bg="#000000")
+        self.footer = tk.Label(self.bottom, text="", bg="#000000", fg="#8a8a96", anchor="w",
+                               font=("TkDefaultFont", 9), padx=10, pady=0)
+        self.footer.pack(side="left")
+        self.bottom.pack(side="bottom", fill="x")
         self.label.pack(fill="both", expand=True)
         # Close mark in the top right corner: the player read the lines and wants the box gone.
         self.on_close = on_close
@@ -129,10 +146,13 @@ class Strip:
     def place(self) -> tuple[int, int]:
         return self.origin[0] + self.relative[0], self.origin[1] + self.relative[1]
 
-    def show(self, lines: list[str], game_origin: tuple[int, int] | None) -> None:
+    def show(self, lines: list[str], game_origin: tuple[int, int] | None, footer: str = "") -> None:
         """Shows these lines next to the game (hides the box when there are none) and keeps it on top."""
         if game_origin is not None:
             self.origin = game_origin
+        if footer != self.footer.cget("text"):
+            self.footer.configure(text=footer)
+            self._placed = None  # the height follows the footer too
         if lines != self._lines:
             self._lines = list(lines)
             self.label.configure(text="\n".join(lines))
@@ -155,8 +175,9 @@ class Strip:
         place = self.place()
         if place != self._placed:
             self._placed = place
-            self.label.update_idletasks()
-            self.window.geometry(f"{WIDTH}x{self.label.winfo_reqheight()}+{place[0]}+{place[1]}")
+            self.window.update_idletasks()
+            height = self.label.winfo_reqheight() + self.bottom.winfo_reqheight()
+            self.window.geometry(f"{WIDTH}x{height}+{place[0]}+{place[1]}")
 
     def _close(self, _event=None) -> None:
         self._lines = []

@@ -46,7 +46,8 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
         if tr is not None and not tr.already_own:
             origin = "caché" if tr.cached else tr.engine
             append([(head, "head"), (tr.text + "\n", "main"), (f"{msg.text}\n\n", "orig")])
-            status.configure(text=f"Motor: {origin} · {entry.latency_ms} ms", fg=DIM)
+            left = overlay.remaining_text(translator.remaining_today())
+            status.configure(text=f"Motor: {origin} · {entry.latency_ms} ms" + (f" · {left}" if left else ""), fg=DIM)
         else:
             parts = [(head, "head"), (msg.text + "\n", "main")]
             if entry.error:
@@ -74,7 +75,7 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
             else:
                 append([(value + "\n\n", "head")])
         if strip is not None:
-            strip.show(subs.visible(), pipe.game_origin)
+            strip.show(subs.visible(), pipe.game_origin, footer=overlay.remaining_text(translator.remaining_today()))
         root.after(100, poll)
 
     if notice:

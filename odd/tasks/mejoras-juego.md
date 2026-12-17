@@ -12,7 +12,7 @@ Branch: feat/mejoras-juego (local). Delivery: ask-on-risk. Runners: `nvim -l tes
 - [x] T1 S1 inline — guild + instance chat; receiver 168/168
 - [x] T2 S4 inline — %t protected in translate.py, replaced in Phrases.lua; receiver 173/173, Python OK
 - [x] T3 S3 inline — ReplyLink.lua, Core Wanted/TranslatedChat, ns.GroupChannel shared, /en p → INSTANCE_CHAT in finder groups; receiver 193/193
-- [ ] T4 S2 inline
+- [x] T4 S2 inline — translate.Body headers, ApiEngine.remaining, Translator.remaining_today, strip footer + status bar; live: gpt-oss-20b reported 61 left
 - [ ] T5 S5 inline
 
 ## Log

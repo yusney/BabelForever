@@ -84,10 +84,27 @@ Fetch = Callable[[urllib.request.Request, float], bytes]
 DEFAULT_COOLDOWN = 60.0  # seconds a rate-limited model is skipped when the API does not say how long
 
 
+class Body(bytes):
+    """A response body that also carries the response headers (lower-case names)."""
+
+    def __new__(cls, raw: bytes, headers=None):
+        body = super().__new__(cls, raw)
+        body.headers = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+        return body
+
+
+def _remaining(raw) -> int | None:
+    """Requests left today, from Groq's x-ratelimit-remaining-requests header (None when absent)."""
+    try:
+        return int(getattr(raw, "headers", {}).get("x-ratelimit-remaining-requests", ""))
+    except (TypeError, ValueError):
+        return None
+
+
 def default_fetch(request: urllib.request.Request, timeout: float) -> bytes:
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read()
+            return Body(response.read(), dict(response.headers.items()))
     except urllib.error.HTTPError as exc:
         retry_after = None
         if exc.code == 429:
@@ -119,6 +136,7 @@ class ApiEngine:
                  reasoning_effort: str = ""):
         self.base_url, self.model, self._key, self.timeout, self.fetch = base_url.rstrip("/"), model, key, timeout, fetch
         self.reasoning_effort = reasoning_effort
+        self.remaining: int | None = None  # requests left today, as the API last reported
 
     def __repr__(self):
         return f"ApiEngine(base_url={self.base_url!r}, model={self.model!r})"
@@ -165,7 +183,11 @@ class ApiEngine:
             )
         except ValueError:
             raise EngineError("la URL de la API no es válida (revisa base_url)") from None
-        data = _loads(self.fetch(request, self.timeout))
+        raw = self.fetch(request, self.timeout)
+        left = _remaining(raw)
+        if left is not None:
+            self.remaining = left
+        data = _loads(raw)
         try:
             content = data["choices"][0]["message"]["content"].strip()
         except (KeyError, IndexError, TypeError, AttributeError):
@@ -233,6 +255,11 @@ class Translator:
         # (target, text with link placeholders) -> Translation whose text still has the placeholders,
         # so a hit restores the links of the message being translated, not those of the cached one.
         self._cache: collections.OrderedDict[tuple[str, str], Translation] = collections.OrderedDict()
+
+    def remaining_today(self) -> int | None:
+        """Translations left today: the sum over the models that reported it, None when none did."""
+        known = [r for r in (getattr(engine, "remaining", None) for _, engine in self.engines) if isinstance(r, int)]
+        return sum(known) if known else None
 
     def translate_reply(self, text: str, lang: str | None = None) -> Translation | None:
         """The player's own text, into `lang` (/pt, /fr...) or the other players' language (/en)."""

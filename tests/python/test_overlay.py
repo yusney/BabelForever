@@ -25,6 +25,14 @@ class Clock:
         return self.now
 
 
+class RemainingTextTest(unittest.TestCase):
+    def test_texts(self):
+        self.assertEqual(overlay.remaining_text(None), "")
+        self.assertEqual(overlay.remaining_text(87), "Quedan 87 traducciones hoy")
+        self.assertEqual(overlay.remaining_text(1), "Queda 1 traducción hoy")
+        self.assertEqual(overlay.remaining_text(0), "No quedan traducciones hoy")
+
+
 class SubtitlesTest(unittest.TestCase):
     """A chat-like box: the last 8 translations; hidden after 30 s without a new one."""
 
@@ -136,6 +144,12 @@ class StripTest(unittest.TestCase):
         strip.show([], game_origin=(100, 50))
         self.root.update()
         self.assertEqual(strip.window.state(), "withdrawn")
+
+    def test_footer_shows_the_remaining_translations(self):
+        strip = overlay.Strip(self.root, self.path)
+        strip.show(["línea"], game_origin=(0, 0), footer="Quedan 87 traducciones hoy")
+        self.root.update()
+        self.assertEqual(strip.footer.cget("text"), "Quedan 87 traducciones hoy")
 
     def test_close_button_calls_back(self):
         closed = []
