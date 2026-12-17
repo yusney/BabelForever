@@ -42,15 +42,7 @@ local MINE = "Mis frases"
 local ROW_HEIGHT, COLUMN_WIDTH, PADDING = 16, 195, 8
 local HEADER = ROW_HEIGHT + 6
 
--- Raid first, then an instance-only group (dungeon finder), then the party.
-local function GroupChannel()
-  if IsInRaid() then return "RAID" end
-  local home = LE_PARTY_CATEGORY_HOME and IsInGroup(LE_PARTY_CATEGORY_HOME)
-  local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
-  if instance and not home then return "INSTANCE_CHAT" end
-  if IsInGroup() then return "PARTY" end
-  return nil
-end
+local GroupChannel = ns.GroupChannel
 
 local function PartyChannel()
   local channel = GroupChannel()

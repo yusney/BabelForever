@@ -96,6 +96,8 @@ Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán
 | la banda | `/en b vale, voy` |
 | la hermandad | `/en g vale, voy` |
 
+Más rápido: al lado de cada mensaje en otro idioma aparece **[responder]** en celeste. Haz clic y el chat se abre con el comando listo (`/en` a esa persona, `/en p`, `/en b` o `/en g`); solo escribes tu respuesta en español. En un grupo del buscador de mazmorras, `/en p` va al chat de ese grupo.
+
 Para responder en otro idioma, cambia `/en` por el comando de ese idioma. Funciona igual con `g`, `p` y `b`:
 
 | Idioma | Comando | Ejemplo |

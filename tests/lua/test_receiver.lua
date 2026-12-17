@@ -68,7 +68,7 @@ local function NewGame()
     return f
   end
   g.ns = {}
-  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases", "Options", "Abbreviations" }) do
+  for _, name in ipairs({ "Protocol", "Core", "Pixels", "Receiver", "Reply", "Bar", "Phrases", "Options", "Abbreviations", "ReplyLink" }) do
     assert(loadfile("addon/BabelForever/" .. name .. ".lua"))("BabelForever", g.ns)
   end
   local enqueue = g.ns.Pixels.Enqueue
@@ -409,6 +409,60 @@ do -- Guild chat and dungeon finder groups (mejoras-juego S1)
   g.chat("CHAT_MSG_INSTANCE_CHAT", "go go", "Bob")
   check("instance chat follows the Grupo toggle", #g.painted, 4)
   check("instance label", g.ns.Protocol.FormatLine({ chatType = "INSTANCE_CHAT", sender = "Bob", text = "x" }):find("Grupo", 1, true) ~= nil, true)
+end
+
+do -- "[responder]" link after foreign messages in the chat (mejoras-juego S3)
+  local g = NewGame()
+  g.now = 1
+  local opened
+  _G.ChatFrame_OpenChat = function(text) opened = text end
+  local filter, click = g.ns.ReplyLink.Filter, g.ns.ReplyLink.Click
+  local function link(event, text, sender)
+    local _, marked = filter(nil, event, text, sender)
+    return marked and marked:match("|H(addon:BabelForever:reply:[^|]+)|h%[responder%]|h")
+  end
+  local whisperLink = link("CHAT_MSG_WHISPER", "are you coming?", "Kara-Mograine")
+  check("link: after a foreign whisper", whisperLink, "addon:BabelForever:reply:WHISPER:Kara-Mograine")
+  local _, marked = filter(nil, "CHAT_MSG_WHISPER", "are you coming?", "Kara-Mograine")
+  check("link: message kept before it", marked and marked:sub(1, 15), "are you coming?")
+  check("link: not after Spanish", link("CHAT_MSG_WHISPER", "hola, ¿vienes?", "Kara"), nil)
+  check("link: not after my own message", link("CHAT_MSG_PARTY", "ok coming", "Yo"), nil)
+  check("link: party", link("CHAT_MSG_PARTY", "need a tank", "Bob"), "addon:BabelForever:reply:PARTY:Bob")
+  check("link: not when guild translation is off", link("CHAT_MSG_GUILD", "anyone?", "Bob"), nil)
+  check("link: not for officer chat", link("CHAT_MSG_OFFICER", "anyone?", "Bob"), nil)
+  check("link: not for say", link("CHAT_MSG_SAY", "hello", "Bob"), nil)
+  click(nil, whisperLink)
+  check("click whisper: chat opened with /en", opened, "/en ")
+  check("click whisper: replies to that person", g.ns.LastWhisperTarget(), "Kara-Mograine")
+  g.whisper("hi", "Bob")
+  click(nil, whisperLink)
+  check("click whisper: even after another whisper", g.ns.LastWhisperTarget(), "Kara-Mograine")
+  for chatType, command in pairs({ PARTY = "/en p ", PARTY_LEADER = "/en p ", INSTANCE_CHAT = "/en p ",
+      RAID = "/en b ", RAID_LEADER = "/en b ", GUILD = "/en g " }) do
+    opened = nil
+    click(nil, "addon:BabelForever:reply:" .. chatType .. ":Bob")
+    check("click " .. chatType, opened, command)
+  end
+  opened = nil
+  click(nil, "addon:BabelForever:abbr:lfm")
+  click(nil, "item:2589")
+  check("click: other links ignored", opened, nil)
+end
+
+do -- /en p goes to the dungeon finder group chat when that is the only group (mejoras-juego S3)
+  local g = NewGame()
+  _G.LE_PARTY_CATEGORY_HOME, _G.LE_PARTY_CATEGORY_INSTANCE = 1, 2
+  local home, instance = true, false
+  _G.IsInGroup = function(category)
+    if category == 1 then return home elseif category == 2 then return instance end
+    return home or instance
+  end
+  g.slash("BABELFOREVEREN", "p need a break")
+  check("/en p: home party", g.painted[#g.painted], "BF1|REPLY|1|PARTY|-|need a break")
+  home, instance = false, true
+  g.slash("BABELFOREVEREN", "p need a break")
+  check("/en p: instance group", g.painted[#g.painted], "BF1|REPLY|2|INSTANCE_CHAT|-|need a break")
+  _G.LE_PARTY_CATEGORY_HOME, _G.LE_PARTY_CATEGORY_INSTANCE = nil, nil
 end
 
 do -- quick phrases (S10)
