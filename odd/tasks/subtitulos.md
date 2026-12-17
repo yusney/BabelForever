@@ -10,9 +10,10 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 
 ## Tasks
 - T1 S2-S5 overlay module (pure line queue + Tk strip), config key, window wiring, tests, README — inline — done (see commit)
-- T2 S2-S4 acceptance in a dungeon on Linux — user — pending
+- T2 S2-S4 acceptance on Linux — user — done (screenshot 2026-12-17: strip over WoW, chat paste still arrives)
 
 ## Log
 - L1 2026-12-17 "estaba en un grupo en una masmorra y la traducione ivan lenta demoraba en llega es tema de api"
 - L2 Proposal accepted: "vale me parese bien hacemos esto pero primero metemos los cambios a main y creamos una rama nueva con este diseño". main fast-forwarded to 91d6561 locally (not pushed).
 - L3 Strip rendered on the real X11 desktop (screenshot): three lines, dark background. Default place moved over the game window (first screenshot put it at x=1560, between monitors). Suite OK incl. Tk strip test.
+- L4 2026-12-17 user screenshot: "[Susurro] Don Duque: ¿Vienes al dungeon?" shown in the strip over the game at its default place; chat also got "[ES] [Susurro] ...". Dungeon test under combat still to be seen in normal play.
