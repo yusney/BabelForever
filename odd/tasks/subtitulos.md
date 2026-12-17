@@ -18,7 +18,7 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 
 - T3 S6 stop pasting incoming messages (injector + Core.lua), tests, README — inline — done
 - T4 S7 chat-like box following the game window — inline — done 791de9a, accepted in game
-- T5 S8 close mark — inline — branch feat/subtitulos-cerrar
+- T5 S8 close mark — inline — done 3f3ce2a, accepted in game
 
 ## Log
 - L1 2026-12-17 "estaba en un grupo en una masmorra y la traducione ivan lenta demoraba en llega es tema de api"
@@ -29,3 +29,4 @@ Branch: feat/subtitulos (from main 91d6561). Delivery: ask-on-risk. Runner: `pyt
 - L6 2026-12-17 "tenemos un tema por ejemplo si muevo la venta el suntitulo se queda donde estba esto no podemos meterlo deltrpo del wow que se vea una ventanita parecida el che dond se va a meter toda las traduciones". Inside WoW would need the paste channel (the delay). User: "que se esconda sola cuando no hay mensajes". Found and fixed: X11 maps an override-redirect window at 0,0 if the geometry is set before mapping only.
 - L7 2026-12-17 user: "si, se movió con el juego y se escondió solo".
 - L8 2026-12-17 "al sintitulo pone un boto para cerraro en la esquina si ya lo lei y quero que salga no tener que esperar".
+- L9 2026-12-17 user: "todo bin ya sale y se ciera".
