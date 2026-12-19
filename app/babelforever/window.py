@@ -57,7 +57,8 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
 
     subs = overlay.Subtitles()
     strip = overlay.Strip(root, config.default_path().parent / "subtitulos-juego",
-                          on_close=subs.dismiss, on_history=subs.toggle_history) if subtitles else None
+                          on_close=subs.dismiss, on_history=subs.toggle_history,
+                          on_clear=subs.clear_history) if subtitles else None
 
     events: queue.Queue = queue.Queue()
     pipe = pipeline.Pipeline(translator, on_entry=lambda e: events.put(("entry", e)),

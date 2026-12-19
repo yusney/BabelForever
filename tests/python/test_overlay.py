@@ -70,6 +70,17 @@ class SubtitlesTest(unittest.TestCase):
         self.assertEqual(self.subs.visible(), [])
         self.assertTrue(self.subs.has_history())
 
+    def test_clearing_the_history_empties_it_and_goes_back(self):
+        # "un boton donde pueda limpiar el historico al lado del de volver"
+        self.subs.add(entry())
+        self.subs.toggle_history()
+        self.subs.clear_history()
+        self.assertFalse(self.subs.history_on)
+        self.assertFalse(self.subs.has_history())
+        self.assertEqual(self.subs.visible(), [])
+        self.subs.add(entry(sender="Nuevo"))
+        self.assertEqual(self.subs.visible(), ["[Grupo] Nuevo: ¿Vienes?"])
+
     def test_hidden_after_a_while_without_messages(self):
         self.subs.add(entry())
         self.clock.now = 29.9
@@ -176,6 +187,23 @@ class StripTest(unittest.TestCase):
         strip.show(["línea"], game_origin=(0, 0), footer="Quedan 87 traducciones hoy")
         self.root.update()
         self.assertEqual(strip.footer.cget("text"), "Quedan 87 traducciones hoy")
+
+    def test_clear_button_only_next_to_volver(self):
+        calls = []
+        strip = overlay.Strip(self.root, self.path, on_clear=lambda: calls.append("c"))
+        strip.show(["línea"], game_origin=(0, 0))
+        self.root.update()
+        self.assertFalse(strip.clear_button.winfo_ismapped())
+        strip.show(["vieja"], game_origin=(0, 0), history=True)
+        self.root.update()
+        self.assertTrue(strip.clear_button.winfo_ismapped())
+        self.assertEqual(strip.clear_button.cget("text"), "Limpiar")
+        strip.clear_button.event_generate("<ButtonRelease-1>")
+        self.root.update()
+        self.assertEqual(calls, ["c"])
+        strip.show(["línea"], game_origin=(0, 0))
+        self.root.update()
+        self.assertFalse(strip.clear_button.winfo_ismapped())
 
     def test_history_button_and_tab(self):
         calls = []

@@ -70,6 +70,13 @@ class Subtitles:
         """Shows the last translations (they stay until toggled off or closed), or goes back."""
         self.history_on = not self.history_on and self.has_history()
 
+    def clear_history(self) -> None:
+        """The player cleared the history: nothing old is shown again, the next translation starts afresh."""
+        self._history.clear()
+        self._lines.clear()
+        self._last = float("-inf")
+        self.history_on = False
+
     def visible(self) -> list[str]:
         if self.history_on:
             return list(self._history)
@@ -115,7 +122,7 @@ class Strip:
     Its place is kept relative to the game window's top left corner, so moving the game moves it too.
     """
 
-    def __init__(self, root, position_path: Path, on_close=None, on_history=None):
+    def __init__(self, root, position_path: Path, on_close=None, on_history=None, on_clear=None):
         import tkinter as tk
         self.position_path = position_path
         self.window = tk.Toplevel(root)
@@ -137,8 +144,11 @@ class Strip:
         self.footer.pack(side="left")
         # History (mejoras-juego S5): in the footer while the box shows, and a small tab while it is hidden.
         self.on_history = on_history
-        self.history_button = self._link(self.bottom, "Historial", 9)
+        self.history_button = self._link(self.bottom, "Historial", 9, self._history)
         self.history_button.pack(side="right", padx=8)
+        # Clear the history: only while it shows, next to "Volver".
+        self.on_clear = on_clear
+        self.clear_button = self._link(self.bottom, "Limpiar", 9, self._clear)
         self.bottom.pack(side="bottom", fill="x")
         self.tab = tk.Toplevel(root)
         self.tab.withdraw()
@@ -148,7 +158,7 @@ class Strip:
             self.tab.attributes("-alpha", 0.6)
         except tk.TclError:
             pass
-        self.tab_label = self._link(self.tab, "Historial", 9)
+        self.tab_label = self._link(self.tab, "Historial", 9, self._history)
         self.tab_label.pack()
         _never_activate(self.tab)
         self.label.pack(fill="both", expand=True)
@@ -171,18 +181,22 @@ class Strip:
             widget.bind("<B1-Motion>", self._drag_to)
             widget.bind("<ButtonRelease-1>", self._end_drag)
 
-    def _link(self, parent, text: str, size: int):
+    def _link(self, parent, text: str, size: int, command):
         import tkinter as tk
         link = tk.Label(parent, text=text, bg="#000000", fg="#bbbbbb", cursor="hand2",
                         font=("TkDefaultFont", size, "underline"), padx=4, pady=0)
         link.bind("<Enter>", lambda _e: link.configure(fg="#ffffff"))
         link.bind("<Leave>", lambda _e: link.configure(fg="#bbbbbb"))
-        link.bind("<ButtonRelease-1>", self._history)
+        link.bind("<ButtonRelease-1>", command)
         return link
 
     def _history(self, _event=None) -> None:
         if self.on_history is not None:
             self.on_history()
+
+    def _clear(self, _event=None) -> None:
+        if self.on_clear is not None:
+            self.on_clear()
 
     def text(self) -> str:
         return self.label.cget("text")
@@ -202,6 +216,10 @@ class Strip:
         button = "Volver" if history else "Historial"
         if self.history_button.cget("text") != button:
             self.history_button.configure(text=button)
+        if history and not self.clear_button.winfo_manager():
+            self.clear_button.pack(side="right", after=self.history_button)
+        elif not history and self.clear_button.winfo_manager():
+            self.clear_button.pack_forget()
         self._show_tab(tab and not lines)
         if footer != self.footer.cget("text"):
             self.footer.configure(text=footer)
