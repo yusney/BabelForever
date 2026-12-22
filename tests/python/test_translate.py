@@ -57,6 +57,21 @@ class ApiEngineTest(unittest.TestCase):
                 self.assertEqual(len(fetch.requests), 1)  # failed on the answer, not before sending
                 self.assertEqual(str(ctx.exception), "respuesta no válida")
 
+    def test_remaining_daily_requests_from_groq_headers(self):
+        # mejoras-juego S2: Groq sends the requests left today in x-ratelimit-remaining-requests.
+        raw = json.dumps(api_body('{"source": "en", "translation": "hola"}')).encode("utf-8")
+        engine = translate.ApiEngine("https://api.example/v1", "m1", SECRET, 5,
+                                     FakeFetch(translate.Body(raw, {"x-ratelimit-remaining-requests": "87"})))
+        self.assertIsNone(engine.remaining)
+        engine.translate("hello", "es")
+        self.assertEqual(engine.remaining, 87)
+
+    def test_remaining_unknown_without_the_header(self):
+        engine = translate.ApiEngine("https://api.example/v1", "m1", SECRET, 5,
+                                     FakeFetch(api_body('{"source": "en", "translation": "hola"}')))
+        engine.translate("hello", "es")
+        self.assertIsNone(engine.remaining)
+
     def test_bad_base_url_is_an_engine_error(self):
         fetch = FakeFetch(api_body("{}"))
         with self.assertRaises(translate.EngineError):
@@ -120,6 +135,12 @@ def make_translator(*engines, limit=30, clock=None):
 
 
 class TranslatorTest(unittest.TestCase):
+    def test_remaining_today_sums_the_models_that_reported(self):
+        main, reserve, unknown = StubEngine(), StubEngine(), StubEngine()
+        main.remaining, reserve.remaining = 87, 100
+        self.assertEqual(make_translator(main, reserve, unknown).remaining_today(), 187)
+        self.assertIsNone(make_translator(unknown).remaining_today())
+
     def test_falls_back_to_next_engine_and_reports_engine(self):
         first = StubEngine(error="HTTP 429")
         second = StubEngine(translate.Result("hola", "en"))
@@ -157,6 +178,13 @@ class TranslatorTest(unittest.TestCase):
         link = "|cff1eff00|Hitem:2589::|h[Linen Cloth]|h|r"
         t = make_translator(StubEngine(translate.Result("vendo barato", "en"))).translate(f"selling {link} cheap")
         self.assertEqual(t.text, f"vendo barato {link}")
+
+    def test_target_token_survives_the_translation(self):
+        # mejoras-juego S4: "%t" is the target's name in the player's own phrases; the model never sees it.
+        engine = StubEngine(lambda text: translate.Result(text.replace("gracias", "thanks"), "es"))
+        t = make_translator(engine).translate_reply("gracias, %t")
+        self.assertNotIn("%t", engine.calls[0])
+        self.assertEqual(t.text, "thanks, %t")
 
     def test_slang_is_expanded_before_translating(self):
         engine = StubEngine(lambda text: translate.Result(text, "en"))
@@ -359,6 +387,16 @@ class ReserveModelsTest(unittest.TestCase):
         tr.translate("hi")
         tr.translate("hello")
         self.assertEqual(len(first.calls), 2)
+
+    def test_usage_by_model_reports_each_one_and_pauses_the_limited(self):
+        first, second, third = self.exhausted(retry_after=600), StubEngine(translate.Result("hola", "en")), StubEngine()
+        first.remaining, second.remaining = 5, 100
+        tr = self.make(first, second, third)
+        self.assertEqual(tr.usage_by_model(), [("e0", 5, False), ("e1", 100, False), ("e2", None, False)])
+        tr.translate("hi")
+        self.assertEqual(tr.usage_by_model(), [("e0", 5, True), ("e1", 100, False), ("e2", None, False)])
+        self.clock.now += 601
+        self.assertEqual(tr.usage_by_model()[0], ("e0", 5, False))  # the pause ends with the limit
 
     def test_all_models_exhausted_says_so(self):
         tr = self.make(self.exhausted(), self.exhausted())

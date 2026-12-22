@@ -95,6 +95,8 @@ local function StartReply(language, input)
   local first, rest = text:match("^(%S+)%s+(.+)$")
   if first and CHANNELS[first:lower()] then
     chatType, text = CHANNELS[first:lower()], rest
+    -- In a dungeon finder group the party chat is the instance chat.
+    if chatType == "PARTY" and ns.GroupChannel() == "INSTANCE_CHAT" then chatType = "INSTANCE_CHAT" end
   else
     target = ns.LastWhisperTarget()
     if not target then

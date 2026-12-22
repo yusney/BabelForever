@@ -120,6 +120,8 @@ class MessageTest(unittest.TestCase):
     def test_label(self):
         self.assertEqual(protocol.label("WHISPER"), "Susurro")
         self.assertEqual(protocol.label("Susurro"), "Susurro")
+        self.assertEqual(protocol.label("INSTANCE_CHAT"), "Grupo")
+        self.assertEqual(protocol.label("INSTANCE_CHAT_LEADER"), "Grupo")
 
 
 if __name__ == "__main__":

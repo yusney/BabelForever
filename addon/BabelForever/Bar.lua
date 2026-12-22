@@ -5,6 +5,7 @@ local BUTTONS = {
   { channel = "WHISPER", label = "Susurros" },
   { channel = "PARTY", label = "Grupo" },
   { channel = "RAID", label = "Banda" },
+  { channel = "GUILD", label = "Hermandad" },
 }
 local ON, OFF = "|cff40ff40", "|cff808080"
 

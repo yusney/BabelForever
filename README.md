@@ -80,6 +80,8 @@ Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán
 - Solo tú la ves. Los mensajes que ya están en español no se traducen.
 - Muestra las 8 últimas traducciones. Se esconde solo cuando pasan 30 segundos sin mensajes nuevos, y vuelve a aparecer con el siguiente.
 - Si ya lo leíste, ciérralo con la **✕** de la esquina; con el siguiente mensaje vuelve a aparecer, solo con lo nuevo.
+- Abajo, en gris, dice cuántas traducciones te quedan hoy (lo informa Groq; los modelos de reserva se suman cuando se usan por primera vez). En la barra de abajo de la ventana del programa sale lo que le queda a cada modelo: «sin usar» si todavía no se ha usado desde que abriste el programa, y «en pausa» si llegó a su límite.
+- **Historial:** abajo a la derecha del cuadro, muestra las últimas 30 traducciones (aunque ya se hayan escondido); **Volver** regresa a lo normal y **Limpiar**, a su lado, borra el historial. Cuando el cuadro está escondido queda una pestañita «Historial» en su lugar para abrirlo.
 - Va pegado al juego: si mueves la ventana del juego, el recuadro se mueve con ella.
 - Arrástralo con el ratón para cambiarlo de sitio; lo recuerda.
 - No toma el teclado: puedes seguir jugando.
@@ -95,6 +97,8 @@ Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán
 | el grupo | `/en p vale, voy` |
 | la banda | `/en b vale, voy` |
 | la hermandad | `/en g vale, voy` |
+
+Más rápido: al lado de cada mensaje en otro idioma aparece **[responder]** en celeste. Haz clic y el chat se abre con el comando listo (`/en` a esa persona, `/en p`, `/en b` o `/en g`); solo escribes tu respuesta en español. En un grupo del buscador de mazmorras, `/en p` va al chat de ese grupo.
 
 Para responder en otro idioma, cambia `/en` por el comando de ese idioma. Funciona igual con `g`, `p` y `b`:
 
@@ -116,8 +120,8 @@ Si prefieres revisar la traducción antes de enviarla, escribe `/babel confirmar
 
 | Botón | Qué hace |
 | --- | --- |
-| **Susurros**, **Grupo**, **Banda** | Activa (verde) o desactiva (gris) la traducción de ese canal. |
-| **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic, la frase se envía en inglés. Arriba del panel, **Enviar a** dice a dónde: **Auto** (viene marcado) la manda a tu banda o grupo, y si no estás en ninguno no envía nada y te avisa. Si quieres otro destino, toca **Grupo**, **Banda**, **Hermandad**, **Susurro** (a la última persona que te susurró, con su nombre) o **Decir** antes de la frase. Al cerrar el panel vuelve a **Auto**. |
+| **Susurros**, **Grupo**, **Banda**, **Hermandad** | Activa (verde) o desactiva (gris) la traducción de ese canal. **Grupo** incluye el grupo del buscador de mazmorras. **Hermandad** (también el canal de oficiales) viene apagada: actívala si en tu hermandad hablan otros idiomas. |
+| **Frases** | Abre frases rápidas (Listo, Sin maná, Gracias…). Al hacer clic, la frase se envía en inglés. Arriba del panel, **Enviar a** dice a dónde: **Auto** (viene marcado) la manda a tu banda o grupo, y si no estás en ninguno no envía nada y te avisa. Si quieres otro destino, toca **Grupo**, **Banda**, **Hermandad**, **Susurro** (a la última persona que te susurró, con su nombre) o **Decir** antes de la frase. Lo que elijas queda guardado (también al salir del juego) hasta que toques otro; el amarillo marca a dónde va. |
 | ⚙ (engranaje) | Abre la página de BabelForever en las opciones del juego (también está en **Esc > Opciones > AddOns > BabelForever**). |
 
 ### Opciones del addon
@@ -126,7 +130,7 @@ En **Esc > Opciones > AddOns > BabelForever** (o con el engranaje ⚙ de la barr
 
 - **Elegir el idioma de los mensajes:** español, inglés, portugués, francés, alemán, ruso o italiano. Sirve si otra persona usa tu computadora.
 - **Elegir qué frases ves** en el panel **Frases**: desmarca las que no uses.
-- **Agregar tus propias frases** (hasta 10): escríbelas en español y pulsa **Agregar**. Se traducen al inglés una sola vez (con el programa abierto) y la traducción queda guardada en el juego: después aparecen en el panel **Frases** y se envían al momento, sin gastar API. Con **Borrar** las quitas.
+- **Agregar tus propias frases** (hasta 10): escríbelas en español y pulsa **Agregar**. Se traducen al inglés una sola vez (con el programa abierto) y la traducción queda guardada en el juego: después aparecen en el panel **Frases** y se envían al momento, sin gastar API. Con **Borrar** las quitas. Si escribes `%t` en una frase, al enviarla se cambia por el nombre de quien tienes seleccionado (por ejemplo «gracias, %t» sale como «thanks, Kara»); sin nadie seleccionado no se envía y te avisa.
 - **Explicar abreviaturas:** las abreviaturas del chat (brb, oom, wts, lf2m, sfk, brd…) salen en celeste; al pasar el mouse por encima te dice qué significan en español. No usa la API. Se apaga desmarcando la casilla.
 
 ## Opciones del instalador de Linux
@@ -164,7 +168,7 @@ Empieza siempre por el diagnóstico (en Windows, si la ventana muestra un error,
 
 - Linux con X11 y Windows. Wayland todavía no funciona. La versión de Windows aún no se ha probado con el juego.
 - Durante un combate contra un jefe, el juego puede bloquear los mensajes que envían los addons (`/en` y **Frases**).
-- Para enviar tus respuestas (`/en`…) y traducir tus frases, el addon toma el teclado un instante. Nunca lo hace mientras escribes en el chat, estás en combate o te mueves: espera a que termines.
+- Para enviar tus respuestas (`/en`…) y traducir tus frases, el addon toma el teclado un instante. Nunca lo hace mientras escribes en el chat. Justo después de un `/en` lo toma aunque estés en combate o moviéndote, como mucho 2 segundos, para que la respuesta salga al momento; si en ese tiempo no llega la traducción, espera a que estés tranquilo. Cualquier tecla que pulses le quita el teclado al instante (esa tecla se pierde: vuelve a pulsarla).
 
 ## Para desarrolladores
 

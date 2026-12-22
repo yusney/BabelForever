@@ -31,6 +31,21 @@ function ns.LastWhisperTarget()
   return lastWhisperTarget
 end
 
+-- The "[responder]" link of a whisper makes its sender the /en target (ReplyLink.lua).
+function ns.SetLastWhisperTarget(name)
+  lastWhisperTarget = name
+end
+
+-- Group chat to write to: raid first, then an instance-only group (dungeon finder), then the party.
+function ns.GroupChannel()
+  if IsInRaid() then return "RAID" end
+  local home = LE_PARTY_CATEGORY_HOME and IsInGroup(LE_PARTY_CATEGORY_HOME)
+  local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+  if instance and not home then return "INSTANCE_CHAT" end
+  if IsInGroup() then return "PARTY" end
+  return nil
+end
+
 -- Saved settings (SavedVariables BabelForeverDB).
 function ns.Settings()
   BabelForeverDB = BabelForeverDB or {}
@@ -39,6 +54,7 @@ function ns.Settings()
   for _, key in ipairs({ "WHISPER", "PARTY", "RAID" }) do
     if channels[key] == nil then channels[key] = true end
   end
+  if channels.GUILD == nil then channels.GUILD = false end -- off until the player turns it on
   BabelForeverDB.hidden = BabelForeverDB.hidden or {}         -- built-in phrases hidden from the panel
   -- The player's own phrases: { text = Spanish, en = saved English translation (nil until it arrives) }.
   local mine = BabelForeverDB.myPhrases or {}
@@ -56,7 +72,29 @@ local EVENTS = {
   CHAT_MSG_PARTY_LEADER = { chatType = "PARTY_LEADER", channel = "PARTY" },
   CHAT_MSG_RAID = { chatType = "RAID", channel = "RAID" },
   CHAT_MSG_RAID_LEADER = { chatType = "RAID_LEADER", channel = "RAID" },
+  CHAT_MSG_INSTANCE_CHAT = { chatType = "INSTANCE_CHAT", channel = "PARTY" }, -- dungeon finder groups
+  CHAT_MSG_INSTANCE_CHAT_LEADER = { chatType = "INSTANCE_CHAT_LEADER", channel = "PARTY" },
+  CHAT_MSG_GUILD = { chatType = "GUILD", channel = "GUILD" },
+  CHAT_MSG_OFFICER = { chatType = "OFFICER", channel = "GUILD" },
 }
+
+-- Short sender name when this chat message is one to translate, else nil; no side effects.
+local function Wanted(info, text, sender)
+  if IsSecret(text) or IsSecret(sender) then return nil end
+  if type(text) ~= "string" or not text:find("%S") or type(sender) ~= "string" or sender == "" then return nil end
+  local short = Ambiguate and Ambiguate(sender, "short") or sender:match("^[^-]+")
+  -- Own group/raid messages (e.g. an /en reply) come back as events. A whisper to yourself is kept for testing.
+  if info.channel ~= "WHISPER" and short == UnitName("player") then return nil end
+  if not ns.Settings().channels[info.channel] then return nil end
+  if not ns.Language.FrameCode() and ns.Protocol.LooksSpanish(text) then return nil end
+  return short
+end
+
+-- Chat type of a chat event's message when it is one BabelForever translates, else nil.
+function ns.TranslatedChat(event, text, sender)
+  local info = EVENTS[event]
+  return info and Wanted(info, text, sender) and info.chatType or nil
+end
 
 local function OnChat(info, text, sender)
   if IsSecret(text) or IsSecret(sender) then
@@ -66,17 +104,13 @@ local function OnChat(info, text, sender)
     end
     return
   end
-  if type(text) ~= "string" or not text:find("%S") or type(sender) ~= "string" or sender == "" then return end
-  if info.chatType == "WHISPER" then lastWhisperTarget = sender end
-  local short = Ambiguate and Ambiguate(sender, "short") or sender:match("^[^-]+")
-  -- Own group/raid messages (e.g. an /en reply) come back as events. A whisper to yourself is kept for testing.
-  if info.channel ~= "WHISPER" and short == UnitName("player") then return end
-  if not ns.Settings().channels[info.channel] then return end
-  local lang = ns.Language.FrameCode()
-  if not lang and ns.Protocol.LooksSpanish(text) then
-    ns.Debug("Ya está en español, no se traduce.")
+  if info.chatType == "WHISPER" and type(sender) == "string" and sender ~= "" then lastWhisperTarget = sender end
+  local short = Wanted(info, text, sender)
+  if not short then
+    ns.Debug("No se traduce (canal apagado, mensaje propio o ya en español).")
     return
   end
+  local lang = ns.Language.FrameCode()
   local id = ns.NextId()
   ns.Pixels.Enqueue(ns.Protocol.BuildMsgPayload(id, info.chatType, short, text, lang))
   -- The program shows it as a subtitle: the receiver does not take the keyboard for it.

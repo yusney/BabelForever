@@ -3,8 +3,9 @@
 -- (written in Spanish on the options page) are translated once by the program and saved; a click
 -- sends the saved English at once, so the send always happens inside the click.
 -- A row on top of the panel says where it goes: Auto (raid, instance group or party) unless the player
--- picks another place; the choice lasts until the panel closes. The chat box's remembered channel is not
--- read: it stays on say or an old whisper while the box is closed. The options page hides unwanted phrases.
+-- picks another place; that choice is saved and kept until the player changes it. The chat box's remembered
+-- channel is not read: it stays on say or an old whisper while the box is closed. The options page hides
+-- unwanted phrases.
 local _, ns = ...
 
 local GROUPS = {
@@ -41,15 +42,7 @@ local MINE = "Mis frases"
 local ROW_HEIGHT, COLUMN_WIDTH, PADDING = 16, 195, 8
 local HEADER = ROW_HEIGHT + 6
 
--- Raid first, then an instance-only group (dungeon finder), then the party.
-local function GroupChannel()
-  if IsInRaid() then return "RAID" end
-  local home = LE_PARTY_CATEGORY_HOME and IsInGroup(LE_PARTY_CATEGORY_HOME)
-  local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
-  if instance and not home then return "INSTANCE_CHAT" end
-  if IsInGroup() then return "PARTY" end
-  return nil
-end
+local GroupChannel = ns.GroupChannel
 
 local function PartyChannel()
   local channel = GroupChannel()
@@ -90,10 +83,19 @@ local DESTINATIONS = {
   end },
   { key = "SAY", label = "Decir", width = 36, resolve = function() return "SAY" end },
 }
-local chosen = DESTINATIONS[1]
 local destButtons = {}
 
+-- The saved destination, or Auto when none (or an unknown one) is saved.
+local function Chosen()
+  local key = ns.Settings().destination
+  for _, destination in ipairs(DESTINATIONS) do
+    if destination.key == key then return destination end
+  end
+  return DESTINATIONS[1]
+end
+
 local function PaintDestinations()
+  local chosen = Chosen()
   for _, item in ipairs(destButtons) do
     local destination = item.destination
     local label = destination.label
@@ -115,7 +117,7 @@ table.insert(UISpecialFrames, "BabelForeverPhrases") -- Esc closes it
 
 local function Send(row)
   panel:Hide()
-  local chatType, target = chosen.resolve()
+  local chatType, target = Chosen().resolve()
   if not chatType then
     ns.Print(target)
     return
@@ -128,6 +130,14 @@ local function Send(row)
       ns.Print("Tu frase todavía no está traducida. Con el programa abierto, vuelve a hacer clic en un momento.")
       return
     end
+  end
+  if text:find("%t", 1, true) then -- %t is the name of the player's target
+    local name = UnitName("target")
+    if not name or name == "" then
+      ns.Print("Esta frase lleva el nombre de tu objetivo (%t): selecciona a alguien primero.")
+      return
+    end
+    text = text:gsub("%%t", function() return name end)
   end
   SendChatMessage(text, chatType, nil, target)
 end
@@ -153,7 +163,7 @@ for _, destination in ipairs(DESTINATIONS) do
       ns.Print(why)
       return
     end
-    chosen = self.destination
+    ns.Settings().destination = self.destination.key
     PaintDestinations()
   end)
   destButtons[#destButtons + 1] = item
@@ -262,7 +272,6 @@ button:SetScript("OnClick", function()
   if panel:IsShown() then
     panel:Hide()
   else
-    chosen = DESTINATIONS[1]
     PaintDestinations()
     Phrases.Rebuild()
     panel:Show()

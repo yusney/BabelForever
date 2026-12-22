@@ -18,7 +18,11 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
     root.geometry("560x420")
     root.configure(bg=BG)
 
-    # Pack the status bar first: otherwise the Text's requested height pushes it out of the window.
+    # Pack the bottom bars first: otherwise the Text's requested height pushes them out of the window.
+    usage = tk.Label(root, anchor="w", justify="left", bg="#15151a", fg=DIM, padx=10, pady=4,
+                     font=("TkDefaultFont", 9))
+    usage.bind("<Configure>", lambda e: usage.configure(wraplength=max(1, e.width - 20)))
+    usage.pack(fill="x", side="bottom")
     status = tk.Label(root, anchor="w", bg="#15151a", fg=DIM, padx=10, pady=4,
                       text="Motores: " + (", ".join(engine_names) or "ninguno"))
     status.pack(fill="x", side="bottom")
@@ -56,7 +60,8 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
 
     subs = overlay.Subtitles()
     strip = overlay.Strip(root, config.default_path().parent / "subtitulos-juego",
-                          on_close=subs.dismiss) if subtitles else None
+                          on_close=subs.dismiss, on_history=subs.toggle_history,
+                          on_clear=subs.clear_history) if subtitles else None
 
     events: queue.Queue = queue.Queue()
     pipe = pipeline.Pipeline(translator, on_entry=lambda e: events.put(("entry", e)),
@@ -73,8 +78,10 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
                 subs.add(value)
             else:
                 append([(value + "\n\n", "head")])
+        usage.configure(text=overlay.usage_text(translator.usage_by_model()))
         if strip is not None:
-            strip.show(subs.visible(), pipe.game_origin)
+            strip.show(subs.visible(), pipe.game_origin, footer=overlay.remaining_text(translator.remaining_today()),
+                       history=subs.history_on, tab=subs.has_history())
         root.after(100, poll)
 
     if notice:
