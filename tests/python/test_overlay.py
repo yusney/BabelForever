@@ -33,6 +33,16 @@ class RemainingTextTest(unittest.TestCase):
         self.assertEqual(overlay.remaining_text(0), "No quedan traducciones hoy")
 
 
+class UsageTextTest(unittest.TestCase):
+    def test_each_model_with_its_state(self):
+        self.assertEqual(
+            overlay.usage_text([("gpt-oss-20b", 0, False), ("gpt-oss-120b", 87, True), ("qwen3.8-27b", None, False)]),
+            "Quedan hoy: gpt-oss-20b 0 · gpt-oss-120b en pausa · qwen3.8-27b sin usar")
+
+    def test_empty_without_models(self):
+        self.assertEqual(overlay.usage_text([]), "")
+
+
 class SubtitlesTest(unittest.TestCase):
     """A chat-like box: the last 8 translations; hidden after 30 s without a new one."""
 

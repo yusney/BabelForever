@@ -388,6 +388,16 @@ class ReserveModelsTest(unittest.TestCase):
         tr.translate("hello")
         self.assertEqual(len(first.calls), 2)
 
+    def test_usage_by_model_reports_each_one_and_pauses_the_limited(self):
+        first, second, third = self.exhausted(retry_after=600), StubEngine(translate.Result("hola", "en")), StubEngine()
+        first.remaining, second.remaining = 5, 100
+        tr = self.make(first, second, third)
+        self.assertEqual(tr.usage_by_model(), [("e0", 5, False), ("e1", 100, False), ("e2", None, False)])
+        tr.translate("hi")
+        self.assertEqual(tr.usage_by_model(), [("e0", 5, True), ("e1", 100, False), ("e2", None, False)])
+        self.clock.now += 601
+        self.assertEqual(tr.usage_by_model()[0], ("e0", 5, False))  # the pause ends with the limit
+
     def test_all_models_exhausted_says_so(self):
         tr = self.make(self.exhausted(), self.exhausted())
         with self.assertRaises(translate.TranslationFailed):

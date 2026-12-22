@@ -18,7 +18,11 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
     root.geometry("560x420")
     root.configure(bg=BG)
 
-    # Pack the status bar first: otherwise the Text's requested height pushes it out of the window.
+    # Pack the bottom bars first: otherwise the Text's requested height pushes them out of the window.
+    usage = tk.Label(root, anchor="w", justify="left", bg="#15151a", fg=DIM, padx=10, pady=4,
+                     font=("TkDefaultFont", 9))
+    usage.bind("<Configure>", lambda e: usage.configure(wraplength=max(1, e.width - 20)))
+    usage.pack(fill="x", side="bottom")
     status = tk.Label(root, anchor="w", bg="#15151a", fg=DIM, padx=10, pady=4,
                       text="Motores: " + (", ".join(engine_names) or "ninguno"))
     status.pack(fill="x", side="bottom")
@@ -46,8 +50,7 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
         if tr is not None and not tr.already_own:
             origin = "caché" if tr.cached else tr.engine
             append([(head, "head"), (tr.text + "\n", "main"), (f"{msg.text}\n\n", "orig")])
-            left = overlay.remaining_text(translator.remaining_today())
-            status.configure(text=f"Motor: {origin} · {entry.latency_ms} ms" + (f" · {left}" if left else ""), fg=DIM)
+            status.configure(text=f"Motor: {origin} · {entry.latency_ms} ms", fg=DIM)
         else:
             parts = [(head, "head"), (msg.text + "\n", "main")]
             if entry.error:
@@ -75,6 +78,7 @@ def run(translator, engine_names: list[str], notice: str | None = None, injector
                 subs.add(value)
             else:
                 append([(value + "\n\n", "head")])
+        usage.configure(text=overlay.usage_text(translator.usage_by_model()))
         if strip is not None:
             strip.show(subs.visible(), pipe.game_origin, footer=overlay.remaining_text(translator.remaining_today()),
                        history=subs.history_on, tab=subs.has_history())

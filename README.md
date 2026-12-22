@@ -80,7 +80,7 @@ Los susurros, el grupo y la banda en inglés (o en portugués, francés, alemán
 - Solo tú la ves. Los mensajes que ya están en español no se traducen.
 - Muestra las 8 últimas traducciones. Se esconde solo cuando pasan 30 segundos sin mensajes nuevos, y vuelve a aparecer con el siguiente.
 - Si ya lo leíste, ciérralo con la **✕** de la esquina; con el siguiente mensaje vuelve a aparecer, solo con lo nuevo.
-- Abajo, en gris, dice cuántas traducciones te quedan hoy (lo informa Groq; los modelos de reserva se suman cuando se usan por primera vez). También sale en la barra de abajo de la ventana del programa.
+- Abajo, en gris, dice cuántas traducciones te quedan hoy (lo informa Groq; los modelos de reserva se suman cuando se usan por primera vez). En la barra de abajo de la ventana del programa sale lo que le queda a cada modelo: «sin usar» si todavía no se ha usado desde que abriste el programa, y «en pausa» si llegó a su límite.
 - **Historial:** abajo a la derecha del cuadro, muestra las últimas 30 traducciones (aunque ya se hayan escondido); **Volver** regresa a lo normal y **Limpiar**, a su lado, borra el historial. Cuando el cuadro está escondido queda una pestañita «Historial» en su lugar para abrirlo.
 - Va pegado al juego: si mueves la ventana del juego, el recuadro se mueve con ella.
 - Arrástralo con el ratón para cambiarlo de sitio; lo recuerda.

@@ -261,6 +261,12 @@ class Translator:
         known = [r for r in (getattr(engine, "remaining", None) for _, engine in self.engines) if isinstance(r, int)]
         return sum(known) if known else None
 
+    def usage_by_model(self) -> list[tuple[str, int | None, bool]]:
+        """Per model: name, requests left today (None until it reports them) and whether its limit has it resting."""
+        now = self.clock()
+        return [(name, getattr(engine, "remaining", None), self._resting.get(name, 0.0) > now)
+                for name, engine in self.engines]
+
     def translate_reply(self, text: str, lang: str | None = None) -> Translation | None:
         """The player's own text, into `lang` (/pt, /fr...) or the other players' language (/en)."""
         return self.translate(text, target=lang or self.their_lang)

@@ -31,6 +31,15 @@ def remaining_text(remaining: int | None) -> str:
     return f"Quedan {remaining} traducciones hoy"
 
 
+def usage_text(usage: list[tuple[str, int | None, bool]]) -> str:
+    """The program window's bottom line: requests left today for each model."""
+    if not usage:
+        return ""
+    states = [f"{name} " + ("en pausa" if resting else "sin usar" if left is None else str(left))
+              for name, left, resting in usage]
+    return "Quedan hoy: " + " · ".join(states)
+
+
 class Subtitles:
     """A chat-like box: the last `max_lines` translations, newest last.
 
